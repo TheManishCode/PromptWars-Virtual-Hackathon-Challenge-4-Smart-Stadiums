@@ -3,8 +3,6 @@
 import { useStore } from "@/lib/store";
 import { Tilt } from "@/components/ui/Tilt";
 import { TrophySmall } from "@/components/svg/decorative";
-import { useGlBridge } from "@/hooks/useGlBridge";
-import { GhostGLCanvas } from "@/components/three/HeroGL";
 
 const CARD_META = [
   { bg: "var(--g-a)", venue: "Meridian Field", flags: ["🇲🇽", "🇧🇷"] },
@@ -14,14 +12,12 @@ const CARD_META = [
 
 export function Scoreboard() {
   const matches = useStore((s) => s.matches);
-  const glBridge = useGlBridge();
 
   return (
     <section className="score-area inner" aria-label="Live scoreboard">
       <div className="ghost-word" id="ghost-word" aria-hidden="true">
         Meridian
       </div>
-      {glBridge && <GhostGLCanvas />}
 
       <nav className="tabs-row" aria-label="Match views">
         <a className="tab active" href="#main" aria-current="true">

@@ -1,17 +1,24 @@
 "use client";
 
 import { useRef } from "react";
+import Image from "next/image";
 import { Reveal } from "@/components/ui/Reveal";
 import { Tilt } from "@/components/ui/Tilt";
 import { useReducedMotion } from "@/hooks/useMediaFlags";
-import { PlayerSvg1, PlayerSvg2, PlayerSvg3, PlayerSvg4 } from "@/components/svg/decorative";
 
+/* Real collector-card artwork (408×612 PNGs with transparent
+   backgrounds — the figure breaks out of the card frame inside the
+   image itself, so the card is just the image plus a caption). */
 const PLAYERS = [
-  { Svg: PlayerSvg1, bg: "var(--g-a)", title: "The Playmaker", sub: "Icon · No. 10", delay: undefined },
-  { Svg: PlayerSvg2, bg: "var(--g-b)", title: "The Captain", sub: "Icon · No. 7", delay: 1 as const },
-  { Svg: PlayerSvg3, bg: "var(--g-c)", title: "The Finisher", sub: "Icon · No. 10", delay: 2 as const },
-  { Svg: PlayerSvg4, bg: "var(--g-d)", title: "The Icon", sub: "Icon · No. 9", delay: 3 as const },
+  { img: "/assets/players/cristiano-ronaldo.png", name: "Cristiano Ronaldo", sub: "Portugal · No. 7" },
+  { img: "/assets/players/lionel-messi.png", name: "Lionel Messi", sub: "Argentina · No. 10" },
+  { img: "/assets/players/kylian-mbappe.png", name: "Kylian Mbappé", sub: "France · No. 10" },
+  { img: "/assets/players/erling-haaland.png", name: "Erling Haaland", sub: "Norway · No. 9" },
+  { img: "/assets/players/mohamed-salah.png", name: "Mohamed Salah", sub: "Egypt · No. 11" },
+  { img: "/assets/players/vinicius-jr.png", name: "Vinícius Júnior", sub: "Brazil · No. 7" },
 ];
+
+const DELAYS = [undefined, 1, 2, 3] as const;
 
 export function PlayersSection() {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -38,15 +45,11 @@ export function PlayersSection() {
       </div>
 
       <div className="players-track" ref={trackRef} tabIndex={0} aria-label="Player cards, scroll horizontally">
-        {PLAYERS.map(({ Svg, bg, title, sub, delay }) => (
-          <Tilt key={title} className="player-card" delay={delay}>
-            <div className="player-body" style={{ background: bg }}>
-              <div className="player-figure">
-                <Svg />
-              </div>
-              <p className="player-title">{title}</p>
-              <p className="player-sub">{sub}</p>
-            </div>
+        {PLAYERS.map(({ img, name, sub }, i) => (
+          <Tilt key={name} className="player-card" delay={DELAYS[i % DELAYS.length]}>
+            <Image className="player-img" src={img} alt={`${name} collector card`} width={408} height={612} />
+            <p className="player-title">{name}</p>
+            <p className="player-sub">{sub}</p>
           </Tilt>
         ))}
       </div>

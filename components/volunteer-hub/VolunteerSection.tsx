@@ -68,7 +68,6 @@ function VolunteerProfilePanel() {
     document.addEventListener("keydown", onKeydown);
     document.getElementById("vol-modal-name")?.focus();
     return () => document.removeEventListener("keydown", onKeydown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalOpen]);
 
   function onModalSubmit(e: React.FormEvent) {

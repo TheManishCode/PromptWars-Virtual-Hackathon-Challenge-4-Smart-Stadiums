@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Plain-JS CommonJS modules moved verbatim from the original build,
+    // run with Node directly (node lib/logic.test.js) — not lint targets.
+    "lib/logic.js",
+    "lib/logic.test.js",
   ]),
 ]);
 

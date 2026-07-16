@@ -4,8 +4,6 @@ import { useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { useSimulationTick } from "@/hooks/useSimulationTick";
 import { useHeroParallax } from "@/hooks/useHeroParallax";
-import { useGlBridge } from "@/hooks/useGlBridge";
-import { SceneCanvas } from "@/components/three/SceneCanvas";
 import { Ticker } from "@/components/layout/Ticker";
 import { Nav } from "@/components/layout/Nav";
 import { Footer } from "@/components/layout/Footer";
@@ -14,6 +12,7 @@ import { Scoreboard } from "@/components/scoreboard/Scoreboard";
 import { StadiumsSection } from "@/components/stadiums/StadiumsSection";
 import { LivePulseSection } from "@/components/live-pulse/LivePulseSection";
 import { PlayersSection } from "@/components/players/PlayersSection";
+import { TeamsSection } from "@/components/teams/TeamsSection";
 import { GroupsSection } from "@/components/groups/GroupsSection";
 import { TicketsSection } from "@/components/tickets/TicketsSection";
 import { NewsSection } from "@/components/news/NewsSection";
@@ -27,9 +26,7 @@ import { OpsSection } from "@/components/ops-center/OpsSection";
    the slab backgrounds and the gap between them are part of the design. */
 export function AppShell() {
   useSimulationTick();
-  const glBridge = useGlBridge();
-  // DOM parallax only when the WebGL hero isn't driving the same layers
-  useHeroParallax(!glBridge);
+  useHeroParallax();
 
   // High contrast stays classList-driven on <html>, same as the original,
   // so every `html.hc` rule in the ported stylesheet keeps working.
@@ -59,6 +56,7 @@ export function AppShell() {
           <StadiumsSection />
           <LivePulseSection />
           <PlayersSection />
+          <TeamsSection />
           <GroupsSection />
           <TicketsSection />
           <NewsSection />
@@ -70,8 +68,6 @@ export function AppShell() {
       </main>
 
       <Footer />
-
-      {glBridge && <SceneCanvas />}
     </>
   );
 }

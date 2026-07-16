@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import { Reveal } from "@/components/ui/Reveal";
 import { allowCall } from "@/hooks/useRateLimitedAction";
 import { postAi } from "@/hooks/useAiCall";
-import { ZONE_LIST, zoneName } from "@/lib/helpers";
+import { ZONE_LIST } from "@/lib/helpers";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
 import { sanitizeUserText, answerFromKBFallback, STADIUM_KB, LANG_CODES, isValidZoneId } from "@/lib/logic.js";
@@ -57,23 +57,16 @@ export function FanChatPanel() {
   const [listening, setListening] = useState(false);
   const chatRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const [speechSupported, setSpeechSupported] = useState({ sr: false, tts: false });
-
-  useEffect(() => {
+  // Client-only component (mounted with ssr:false), so the browser
+  // capabilities can be read once at first render.
+  const [speechSupported] = useState(() => {
+    if (typeof window === "undefined") return { sr: false, tts: false };
     const w = window as unknown as Record<string, unknown>;
-    setSpeechSupported({
+    return {
       sr: !!(w.SpeechRecognition || w.webkitSpeechRecognition),
       tts: "speechSynthesis" in window && "SpeechSynthesisUtterance" in window,
-    });
-  }, []);
-
-  // The welcome bubble re-renders in the newly selected language, same as
-  // the original swapping fanWelcomeMsg's text on language change.
-  useEffect(() => {
-    setMessages((msgs) =>
-      msgs.map((m) => (m.isWelcome ? { ...m, text: WELCOME_I18N[language] || WELCOME_I18N.English } : m))
-    );
-  }, [language]);
+    };
+  });
 
   useEffect(() => {
     if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
@@ -201,7 +194,9 @@ export function FanChatPanel() {
       <div className="chat-window i18n-skip" ref={chatRef} role="log" aria-live="polite" aria-label="Fan chat messages">
         {messages.map((m, i) => (
           <div key={i} className={"msg " + m.role}>
-            <p>{m.text}</p>
+            {/* the welcome bubble follows the selected language, same as the
+                original swapping fanWelcomeMsg's text on language change */}
+            <p>{m.isWelcome ? WELCOME_I18N[language] || WELCOME_I18N.English : m.text}</p>
             {m.note && <small className="msg-note">{m.note}</small>}
           </div>
         ))}

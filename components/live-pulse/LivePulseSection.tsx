@@ -5,7 +5,6 @@ import { Reveal } from "@/components/ui/Reveal";
 import { zoneName } from "@/lib/helpers";
 import { BOWL_ORDER, ZONE_COLORS } from "@/lib/bowl";
 import { BowlSvg } from "./BowlSvg";
-import { BowlGL } from "@/components/three/BowlGL";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
 import { occupancyStatus } from "@/lib/logic.js";
@@ -45,7 +44,7 @@ export function LivePulseSection() {
 
       <div className="pulse-layout">
         <Reveal className="bowl-frame i18n-skip" role="img" aria-label={bowlAria}>
-          <BowlGL fallback={<BowlSvg />} />
+          <BowlSvg />
           <div className="legend" aria-hidden="true">
             <span>
               <i style={{ background: "var(--z-low)" }} /> Light

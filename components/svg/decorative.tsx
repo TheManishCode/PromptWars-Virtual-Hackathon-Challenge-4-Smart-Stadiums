@@ -13,47 +13,6 @@ export function LogoMark(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-export function HeroPlayerSvg(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} className="hero-player" id="hero-player" viewBox="0 0 520 420" aria-hidden="true">
-    {/* flat-illustration bicycle-kick player */}
-    <g>
-    {/* extended kicking leg */}
-    <path d="M60 150 L180 210 L196 178 L84 118 Z" fill="#2C51D9"/>
-    <path d="M22 132 L74 158 L92 122 L46 98 Z" fill="#EFF3F8"/>
-    <circle cx="34" cy="112" r="5" fill="#8A1538"/><circle cx="52" cy="120" r="5" fill="#8A1538"/><circle cx="68" cy="130" r="5" fill="#8A1538"/>
-    <path d="M172 205 L232 240 Q246 220 236 204 L196 178 Z" fill="#E8A87C"/>
-    {/* bent trailing leg */}
-    <path d="M300 330 Q250 320 236 268 L286 250 Q306 288 330 300 Z" fill="#2C51D9"/>
-    <path d="M296 332 L336 366 Q356 352 348 332 L320 300 Z" fill="#E8A87C"/>
-    <path d="M330 358 L378 392 Q392 374 380 358 L346 336 Z" fill="#37BDF2"/>
-    {/* torso */}
-    <path d="M230 240 Q290 200 348 232 Q374 260 352 300 Q300 322 252 292 Q224 268 230 240 Z" fill="#5D5FE8"/>
-    <path d="M252 292 Q300 322 352 300 L344 336 Q296 352 258 328 Z" fill="#7A7CF0"/>
-    {/* arms swept back */}
-    <path d="M344 240 Q404 216 438 172 L416 152 Q378 196 336 216 Z" fill="#E8A87C"/>
-    <path d="M430 168 Q444 156 442 144 L424 148 Z" fill="#E8A87C"/>
-    <path d="M250 252 Q210 268 190 300 L210 316 Q234 288 262 278 Z" fill="#E8A87C"/>
-    {/* head */}
-    <circle cx="372" cy="252" r="30" fill="#E8A87C"/>
-    <path d="M348 236 Q362 214 390 224 Q404 232 400 250 Q384 238 366 244 Q354 246 348 236 Z" fill="#2A2118"/>
-    </g>
-    </svg>
-  );
-}
-
-export function HeroTrophySvg(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} className="hero-trophy" id="hero-trophy" viewBox="0 0 100 100" aria-hidden="true">
-    <circle cx="50" cy="50" r="44" fill="none" stroke="#3E88C7" strokeWidth="7"/>
-    <circle cx="50" cy="50" r="34" fill="#8A1538"/>
-    <path d="M32 34 Q32 58 50 61 Q68 58 68 34 L61 34 Q61 50 50 52.5 Q39 50 39 34 Z" fill="#FCFAF6"/>
-    <rect x="46.5" y="61" width="7" height="10" fill="#FCFAF6"/>
-    <rect x="39" y="71" width="22" height="6" fill="#F0B33C"/>
-    </svg>
-  );
-}
-
 export function TrophySmall(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} className="trophy-sm" viewBox="0 0 54 66" aria-hidden="true">
@@ -224,86 +183,6 @@ export function DiscD(props: React.SVGProps<SVGSVGElement>) {
     <path d="M79 104 L100 91 L121 104 L100 117 Z" fill="none" stroke="#F3D7DF" strokeWidth="1.2" opacity="0.85"/>
     <rect x="58.6" y="94" width="7" height="20" fill="none" stroke="#F3D7DF" strokeWidth="1" opacity="0.75"/>
     <rect x="134.4" y="94" width="7" height="20" fill="none" stroke="#F3D7DF" strokeWidth="1" opacity="0.75"/>
-    </svg>
-  );
-}
-
-export function PlayerSvg1(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox="0 0 350 420" aria-hidden="true">
-    <path d="M108 168 Q86 260 118 330 L150 322 Q136 250 150 190 Z" fill="#B02246"/>
-    <path d="M242 168 Q264 260 232 330 L200 322 Q214 250 200 190 Z" fill="#B02246"/>
-    <path d="M138 150 Q175 130 212 150 L218 250 L132 250 Z" fill="#F4F1EA"/>
-    <path d="M148 150 L158 250 M175 144 L175 252 M202 150 L192 250" stroke="#7FB8E8" strokeWidth="9" fill="none"/>
-    <circle cx="175" cy="196" r="22" fill="#E8E4DC"/><circle cx="175" cy="196" r="22" fill="none" stroke="#3E88C7" strokeWidth="2"/>
-    <path d="M132 250 L145 322 L172 322 L165 250 Z" fill="#F4F1EA"/>
-    <path d="M218 250 L205 322 L178 322 L185 250 Z" fill="#F4F1EA"/>
-    <path d="M145 322 L142 372 L166 372 L170 322 Z" fill="#E8A87C"/>
-    <path d="M205 322 L208 372 L184 372 L180 322 Z" fill="#E8A87C"/>
-    <path d="M140 372 L136 392 L170 392 L168 372 Z" fill="#1A212C"/>
-    <path d="M210 372 L214 392 L180 392 L182 372 Z" fill="#1A212C"/>
-    <circle cx="175" cy="118" r="26" fill="#E8A87C"/>
-    <path d="M152 106 Q166 86 198 96 Q206 106 200 116 Q184 104 164 112 Q156 112 152 106 Z" fill="#2A2118"/>
-    <text x="175" y="240" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="700" fontSize="26" fill="#3E88C7">10</text>
-    </svg>
-  );
-}
-
-export function PlayerSvg2(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox="0 0 350 420" aria-hidden="true">
-    <path d="M120 160 Q175 132 230 160 L238 268 L112 268 Z" fill="#8E2B32"/>
-    <path d="M120 160 L112 268 L138 268 L142 172 Z" fill="#E8B93C"/>
-    <path d="M230 160 L238 268 L212 268 L208 172 Z" fill="#E8B93C"/>
-    {/* crossed arms */}
-    <path d="M128 196 Q175 226 224 196 L228 232 Q175 258 122 232 Z" fill="#E8A87C"/>
-    <path d="M138 236 L216 200 L224 216 L146 252 Z" fill="#E8A87C"/>
-    <path d="M112 268 L124 336 L162 336 L156 268 Z" fill="#F4F1EA"/>
-    <path d="M238 268 L226 336 L188 336 L194 268 Z" fill="#F4F1EA"/>
-    <path d="M124 336 L120 388 L150 388 L156 336 Z" fill="#E8A87C"/>
-    <path d="M226 336 L230 388 L200 388 L194 336 Z" fill="#E8A87C"/>
-    <circle cx="175" cy="120" r="27" fill="#E8A87C"/>
-    <path d="M150 108 Q162 84 200 96 Q208 110 200 118 Q182 104 162 114 Q154 114 150 108 Z" fill="#241C12"/>
-    <text x="175" y="212" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="700" fontSize="24" fill="#F4F1EA">7</text>
-    </svg>
-  );
-}
-
-export function PlayerSvg3(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox="0 0 350 420" aria-hidden="true">
-    <path d="M118 158 Q175 132 232 158 L240 262 L110 262 Z" fill="#F2D23C"/>
-    <path d="M118 158 L110 262 L134 262 L140 168 Z" fill="#3E9B63"/>
-    {/* raised celebrating arm */}
-    <path d="M228 168 Q272 130 292 84 L268 70 Q248 116 214 148 Z" fill="#B87A48"/>
-    <path d="M284 82 Q296 68 292 56 L274 62 Z" fill="#B87A48"/>
-    <path d="M124 190 Q96 218 88 254 L110 262 Q122 230 142 212 Z" fill="#B87A48"/>
-    <path d="M110 262 L122 330 L158 330 L152 262 Z" fill="#2B5B94"/>
-    <path d="M240 262 L228 330 L192 330 L198 262 Z" fill="#2B5B94"/>
-    <path d="M122 330 L118 384 L148 384 L154 330 Z" fill="#B87A48"/>
-    <path d="M228 330 L232 384 L202 384 L196 330 Z" fill="#B87A48"/>
-    <circle cx="175" cy="120" r="27" fill="#B87A48"/>
-    <path d="M148 112 Q158 82 202 94 Q212 110 202 120 Q182 102 160 116 Q152 118 148 112 Z" fill="#1A140C"/>
-    <text x="175" y="215" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="700" fontSize="24" fill="#2B5B94">10</text>
-    </svg>
-  );
-}
-
-export function PlayerSvg4(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox="0 0 350 420" aria-hidden="true">
-    <path d="M120 156 Q175 130 230 156 L238 264 L112 264 Z" fill="#F4F1EA"/>
-    <path d="M175 150 L175 264 M146 154 L152 264 M204 154 L198 264" stroke="#8A1538" strokeWidth="10" fill="none"/>
-    <path d="M124 190 Q92 156 84 118 L106 108 Q118 148 146 172 Z" fill="#E8A87C"/>
-    <circle cx="94" cy="106" r="16" fill="#E8E4DC"/><path d="M84 100 L104 112 M94 96 L94 116 M86 112 L102 100" stroke="#3E88C7" strokeWidth="1.6"/>
-    <path d="M228 194 Q252 218 258 250 L236 258 Q226 228 210 212 Z" fill="#E8A87C"/>
-    <path d="M112 264 L124 332 L160 332 L154 264 Z" fill="#1A212C"/>
-    <path d="M238 264 L226 332 L190 332 L196 264 Z" fill="#1A212C"/>
-    <path d="M124 332 L120 386 L150 386 L156 332 Z" fill="#E8A87C"/>
-    <path d="M226 332 L230 386 L200 386 L194 332 Z" fill="#E8A87C"/>
-    <circle cx="175" cy="118" r="27" fill="#E8A87C"/>
-    <path d="M150 106 Q164 82 200 94 Q210 108 202 118 Q184 102 162 112 Q154 112 150 106 Z" fill="#2A2118"/>
-    <text x="175" y="216" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="700" fontSize="24" fill="#8A1538">9</text>
     </svg>
   );
 }

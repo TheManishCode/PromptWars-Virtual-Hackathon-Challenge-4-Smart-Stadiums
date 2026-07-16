@@ -153,7 +153,7 @@ html.hc .sec-head .tone { color: var(--wine-hi); }
   .ticker-track { animation: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .tilt { transition: none; }
-  .hero-player, .hero-trophy, .ghost-word { transform: none !important; }
+  .hero-player, .ghost-word { transform: none !important; }
   .zone-seg.critical { animation: none; }
   .live-dot { animation: none; }
 }
@@ -227,9 +227,6 @@ select, textarea, button { font-family: var(--font-inter), sans-serif; font-size
   color: transparent;
 }
 .hero-headline .line { display: block; }
-.hero-headline .line1 { display: inline-flex; align-items: center; gap: clamp(12px, 2.5vw, 32px); }
-
-.hero-trophy { width: clamp(60px, 9vw, 118px); height: clamp(60px, 9vw, 118px); flex-shrink: 0; will-change: transform; }
 
 .hero-player {
   /* z-index 1, below the headline (2): the illustration's horizontal
@@ -240,7 +237,7 @@ select, textarea, button { font-family: var(--font-inter), sans-serif; font-size
      every language; where they don't overlap (the common case) this is
      visually identical to before. */
   position: absolute; right: -2%; top: 16%; z-index: 1;
-  width: clamp(280px, 46vw, 620px); pointer-events: none;
+  width: clamp(280px, 46vw, 620px); height: auto; pointer-events: none;
   filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.5));
   will-change: transform;
 }
@@ -386,8 +383,6 @@ select, textarea, button { font-family: var(--font-inter), sans-serif; font-size
 @media (max-width: 900px) { .pulse-layout { grid-template-columns: 1fr; } }
 .bowl-frame { position: relative; }
 .bowl-frame svg { width: 100%; height: auto; display: block; }
-/* the WebGL bowl canvas mount keeps the same footprint as the old SVG */
-.bowl-frame .bowl-gl { width: 100%; aspect-ratio: 640 / 400; display: block; position: relative; }
 .zone-seg { transition: fill 1.2s ease, opacity .4s, stroke .2s; cursor: default; }
 .zone-seg:hover { stroke: var(--frame); stroke-width: 3; }
 .zone-seg.critical { animation: seg-pulse 1.6s ease-in-out infinite; }
@@ -417,25 +412,38 @@ select, textarea, button { font-family: var(--font-inter), sans-serif; font-size
 .car-btn:hover { background: var(--wine-hi); color: #fff; }
 .players-track {
   display: flex; gap: 24px; overflow-x: auto; overflow-y: visible; margin-top: 40px;
-  scroll-snap-type: x mandatory; padding: 64px 4px 10px;
+  scroll-snap-type: x mandatory; padding: 16px 4px 14px;
   scrollbar-width: none;
 }
 .players-track::-webkit-scrollbar { display: none; }
 
-.player-card { flex: 0 0 min(70vw, 280px); scroll-snap-align: start; position: relative; }
-.player-body {
-  border-radius: 24px; padding: 118px 20px 22px; position: relative; overflow: visible;
-  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.5);
+.player-card { flex: 0 0 min(70vw, 280px); scroll-snap-align: start; position: relative; text-align: center; }
+.player-img {
+  width: 100%; height: auto; display: block;
+  filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.55));
 }
-.player-figure {
-  position: absolute; top: -58px; left: 50%; transform: translateX(-50%);
-  width: 74%; filter: drop-shadow(0 18px 20px rgba(0, 0, 0, 0.45));
-}
-.player-figure svg { width: 100%; height: auto; display: block; }
-.player-title { font-family: var(--font-poppins), sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
+.player-title { font-family: var(--font-poppins), sans-serif; font-weight: 700; font-size: 18px; color: #fff; margin-top: 16px; }
 .player-sub {
   font-family: var(--font-poppins), sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.06em;
-  text-transform: uppercase; color: rgba(255, 255, 255, 0.78); margin-top: 4px;
+  text-transform: uppercase; color: var(--gray); margin-top: 4px;
+}
+
+/* ================= Top teams ================= */
+.teams-wrap { padding: clamp(50px, 8vw, 100px) 0; }
+.teams-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
+.teams-head .blurb { color: var(--gray); font-size: 14.5px; max-width: 380px; }
+.teams-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-top: 44px; }
+@media (max-width: 900px) { .teams-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .teams-grid { grid-template-columns: 1fr; } }
+.team-card { text-align: center; }
+.team-img {
+  width: 100%; height: auto; display: block; border-radius: 12px;
+  filter: drop-shadow(0 20px 28px rgba(0, 0, 0, 0.55));
+}
+.team-name { font-family: var(--font-poppins), sans-serif; font-weight: 700; font-size: 15px; color: #fff; margin-top: 14px; }
+.team-country {
+  font-family: var(--font-poppins), sans-serif; font-weight: 600; font-size: 10.5px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--gray); margin-top: 2px;
 }
 
 /* ================= Groups ================= */
@@ -771,31 +779,3 @@ details.about td:first-child { color: var(--white); font-weight: 500; }
 .footer-legal span { margin-left: auto; }
 .skyline { display: block; width: 100%; margin-top: 20px; position: relative; z-index: 1; }
 .footer-note { color: var(--gray); font-size: 11.5px; padding: 0 0 26px; position: relative; z-index: 2; max-width: 640px; }
-
-/* ============================================================
-   Three.js bridge additions (new in the Next.js port; the classic
-   DOM path is untouched). A bridged card keeps a placeholder
-   occupying its original grid/flex track; the real card content
-   stays inside it in the DOM (so tab and reader order are
-   unchanged) and is visually positioned by the shared scene graph
-   through drei's <Html transform>.
-   ============================================================ */
-.gl-stage { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
-.gl-stage canvas { pointer-events: none !important; }
-/* drei <Html transform> subtree — re-enable interaction for card content */
-.gl-card-html { pointer-events: auto; }
-/* The placeholder keeps the card's slot but paints nothing itself; the
-   anchor inside it hosts the visible, interactive content. */
-.gl-placeholder { visibility: hidden; }
-.gl-card-anchor { visibility: visible; position: fixed; inset: 0; pointer-events: none; }
-
-/* Dedicated section-local WebGL layers (hero, ghost word, bowl): each
-   sits at the exact z-index of the DOM layer it replaces, because the
-   original interleaves them with real content (player below headline,
-   ghost word below the match cards) — ordering a single full-page
-   canvas could never reproduce. */
-.gl-layer { position: absolute; inset: 0; pointer-events: none; }
-.gl-layer > div, .gl-layer canvas { width: 100% !important; height: 100% !important; }
-.hero-gl { z-index: 1; }
-.ghost-gl { z-index: 0; }
-.bowl-gl .gl-layer { position: absolute; inset: 0; }

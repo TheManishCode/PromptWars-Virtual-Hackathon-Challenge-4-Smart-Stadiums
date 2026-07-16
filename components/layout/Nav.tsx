@@ -28,6 +28,7 @@ export function Nav() {
         <span className="nav-links">
           <a href="#stadiums">Venues</a>
           <a href="#pulse">Live pulse</a>
+          <a href="#teams">Teams</a>
           <a href="#tickets">Tickets</a>
           <a href="#fan">Fan zone</a>
           <a href="#ops">Ops center</a>

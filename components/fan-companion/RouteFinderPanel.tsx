@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { Reveal } from "@/components/ui/Reveal";
 import { allowCall } from "@/hooks/useRateLimitedAction";
 import { postAi } from "@/hooks/useAiCall";
-import { useReducedMotion } from "@/hooks/useMediaFlags";
 import { ZONE_LIST, ZONE_IDS } from "@/lib/helpers";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
@@ -35,13 +34,11 @@ export function requestWheelchairRoute() {
 export function RouteFinderPanel() {
   const fanZone = useStore((s) => s.fanZone);
   const occupancy = useStore((s) => s.occupancy);
-  const reducedMotion = useReducedMotion();
 
   const [fromId, setFromId] = useState(fanZone);
   const [toId, setToId] = useState("section-100s");
   const [mode, setMode] = useState<RouteMode>("fastest");
   const [status, setStatus] = useState("");
-  const [steps, setSteps] = useState<string[]>([]);
   const [explain, setExplain] = useState("");
   const [lastRoute, setLastRoute] = useState<LastRoute | null>(null);
 
@@ -53,18 +50,23 @@ export function RouteFinderPanel() {
   }, []);
 
   /* "From" tracks the fan's self-reported zone by default — on a real
-     deployment this is the QR/NFC checkpoint scan setting current position. */
-  useEffect(() => {
+     deployment this is the QR/NFC checkpoint scan setting current position.
+     Adjusted during render (not in an effect) per the React guidance for
+     state that follows a prop. */
+  const [prevFanZone, setPrevFanZone] = useState(fanZone);
+  if (fanZone !== prevFanZone) {
+    setPrevFanZone(fanZone);
     if (isValidZoneId(fanZone, ZONE_IDS)) setFromId(fanZone);
-  }, [fanZone]);
+  }
 
-  /* Re-run the same route against current occupancy on every crowd tick so a
-     displayed route's steps and totals stay live — without re-spending an AI
-     call on the explanation each time. */
-  useEffect(() => {
-    if (!lastRoute) return;
-    setSteps(describeRoute(findRoute(lastRoute.fromId, lastRoute.toId, lastRoute.mode, occupancy)));
-  }, [occupancy, lastRoute]);
+  /* The displayed steps are pure derived state: re-running the same route
+     against current occupancy on every crowd tick keeps steps and totals
+     live — without re-spending an AI call on the explanation each time. */
+  const steps: string[] = useMemo(
+    () =>
+      lastRoute ? describeRoute(findRoute(lastRoute.fromId, lastRoute.toId, lastRoute.mode, occupancy)) : [],
+    [lastRoute, occupancy]
+  );
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,7 +75,6 @@ export function RouteFinderPanel() {
 
     const result = findRoute(fromId, toId, mode, occupancy);
     setLastRoute({ fromId, toId, mode });
-    setSteps(describeRoute(result));
     setExplain("");
 
     if (!result.reachable) {

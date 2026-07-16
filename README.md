@@ -44,11 +44,11 @@ All AI calls go through a single `callClaude()` entry point (model `claude-sonne
 
 ## Tech stack
 
-**Next.js (App Router) + TypeScript + Tailwind CSS + Three.js**, migrated in place from the original hand-written single-file build (`stadiumsense.html`, kept in the repo as the visual-parity reference until it is retired).
+**Next.js (App Router) + TypeScript + Tailwind CSS**. The original hand-written single-file build (`stadiumsense.html`) has been fully retired — the Next.js app is the only implementation.
 
 - **UI** — React components under `components/`, styled by the original stylesheet ported into `app/globals.css` with the design tokens exposed through Tailwind. Fonts are self-hosted via `next/font`.
 - **State** — one Zustand store (`lib/store/`) in five slices (simulation, incidents, preferences, volunteer, tickets); the 6-second crowd/match simulation tick drives the ticker, the bowl, the vendor waits, the transport watch and the fan chat's prompt context, exactly as before.
-- **Three.js layer** — `@react-three/fiber` + `drei`. One shared, transparent, demand-rendered canvas drives every tilt card through the scene graph (the camera is pinned so world units equal CSS pixels and the derived perspective is the original `perspective(700px)`); card DOM stays in the document via portal anchors, so focus order, screen-reader order and the reveal CSS are unchanged. The hero player/trophy, the ghost word and the Live Pulse bowl (extruded annulus wedges, canvas-textured pitch, curve-driven ball) render in small section-local canvases at the exact z-index of the DOM layers they replace. Reduced-motion, touch-only and no-WebGL users get the plain DOM rendering.
+- **Motion** — plain DOM/CSS throughout: IntersectionObserver scroll reveals, pointer-tilt cards (`perspective(700px)`, ±9°), scroll-synced hero parallax, and the SVG Live Pulse bowl — every effect disabled under `prefers-reduced-motion`, exactly as in the original.
 - **GenAI layer** — the Claude API (`claude-sonnet-4-6`) called **server-side only**, from eight Next.js API routes (`app/api/*`) through a single `callClaude()` entry point (`lib/claude.ts`) holding `ANTHROPIC_API_KEY` in `.env.local`. Each route re-validates its inputs with zod plus the same allowlist/sanitization functions the client uses, recomputes deterministic results (routes, evacuation plans) server-side, and rate-limits per IP. Every AI feature keeps its non-AI degradation path in the client.
 - **Business logic** — `lib/logic.js` and `lib/logic.test.js` moved **verbatim** from the original build (zero content rewrite); the pure functions are imported by both client components and API routes, and the test suite still runs with Node alone.
 
@@ -57,7 +57,7 @@ All AI calls go through a single `callClaude()` entry point (model `claude-sonne
 | Criterion | How this build satisfies it |
 |---|---|
 | Problem alignment | All four personas served: fan chat (multilingual, accessible, congestion-aware), volunteer SOP assistant, staff incident triage with cluster escalation, organizer briefings and advisory broadcast — over one shared live state. |
-| Code quality | Pure logic isolated in `logic.js` and mirrored verbatim in the HTML; single `callClaude()` entry point; targeted per-element DOM updates; no framework, no build step, no placeholders. |
+| Code quality | Pure logic isolated in `lib/logic.js`, imported by both client components and API routes; single `callClaude()` entry point; typed components and store slices; no placeholders. |
 | Security | `ANTHROPIC_API_KEY` lives server-side only (`.env.local`, read by the API routes — never shipped to the browser); clients send only small dynamic values (message text, zone id, language), never prompt shape; every route re-validates with zod + `isValidZoneId()` allowlists and `sanitizeUserText()` on every free-text input; per-action client rate limits plus per-IP server rate limits; request timeouts on every call; all user/model text rendered as React text (no `dangerouslySetInnerHTML`). |
 | Efficiency | Knowledge bases defined once as constants; crowd simulation on a fixed 6-second `setInterval`; zone cards, ticker, and chat messages updated element-by-element rather than re-rendering sections. |
 | Testing | 92 zero-dependency tests in `logic.test.js` (`node:assert/strict` only) — every pure function has multiple cases including boundary values, empty inputs, wrong types, and empty arrays, with per-test PASS/FAIL output, a summary count line, and a non-zero exit code on failure. |
