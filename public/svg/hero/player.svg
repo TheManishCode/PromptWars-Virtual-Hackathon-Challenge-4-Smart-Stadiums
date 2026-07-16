@@ -1,0 +1,24 @@
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 420">
+      <!-- flat-illustration bicycle-kick player -->
+      <g>
+        <!-- extended kicking leg -->
+        <path d="M60 150 L180 210 L196 178 L84 118 Z" fill="#2C51D9"/>
+        <path d="M22 132 L74 158 L92 122 L46 98 Z" fill="#EFF3F8"/>
+        <circle cx="34" cy="112" r="5" fill="#8A1538"/><circle cx="52" cy="120" r="5" fill="#8A1538"/><circle cx="68" cy="130" r="5" fill="#8A1538"/>
+        <path d="M172 205 L232 240 Q246 220 236 204 L196 178 Z" fill="#E8A87C"/>
+        <!-- bent trailing leg -->
+        <path d="M300 330 Q250 320 236 268 L286 250 Q306 288 330 300 Z" fill="#2C51D9"/>
+        <path d="M296 332 L336 366 Q356 352 348 332 L320 300 Z" fill="#E8A87C"/>
+        <path d="M330 358 L378 392 Q392 374 380 358 L346 336 Z" fill="#37BDF2"/>
+        <!-- torso -->
+        <path d="M230 240 Q290 200 348 232 Q374 260 352 300 Q300 322 252 292 Q224 268 230 240 Z" fill="#5D5FE8"/>
+        <path d="M252 292 Q300 322 352 300 L344 336 Q296 352 258 328 Z" fill="#7A7CF0"/>
+        <!-- arms swept back -->
+        <path d="M344 240 Q404 216 438 172 L416 152 Q378 196 336 216 Z" fill="#E8A87C"/>
+        <path d="M430 168 Q444 156 442 144 L424 148 Z" fill="#E8A87C"/>
+        <path d="M250 252 Q210 268 190 300 L210 316 Q234 288 262 278 Z" fill="#E8A87C"/>
+        <!-- head -->
+        <circle cx="372" cy="252" r="30" fill="#E8A87C"/>
+        <path d="M348 236 Q362 214 390 224 Q404 232 400 250 Q384 238 366 244 Q354 246 348 236 Z" fill="#2A2118"/>
+      </g>
+    </svg>
