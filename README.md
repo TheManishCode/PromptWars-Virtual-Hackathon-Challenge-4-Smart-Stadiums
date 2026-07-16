@@ -44,7 +44,13 @@ All AI calls go through a single `callClaude()` entry point (model `claude-sonne
 
 ## Tech stack
 
-A single static HTML file (`stadiumsense.html`) containing hand-written HTML, CSS, and JavaScript — no framework, no build step, no external JS libraries; the only external resources are Google Fonts. The GenAI layer is the Claude API (`claude-sonnet-4-6`) called directly via `fetch`, with the hosting environment expected to handle authentication (no key in client code). All business logic (occupancy thresholds, incident classification, sanitization, cluster detection, knowledge-base fallback) lives in pure, framework-free functions mirrored byte-for-byte between the HTML and `logic.js`, so the exact code that runs in the browser is tested in Node with zero dependencies.
+**Next.js (App Router) + TypeScript + Tailwind CSS + Three.js**, migrated in place from the original hand-written single-file build (`stadiumsense.html`, kept in the repo as the visual-parity reference until it is retired).
+
+- **UI** — React components under `components/`, styled by the original stylesheet ported into `app/globals.css` with the design tokens exposed through Tailwind. Fonts are self-hosted via `next/font`.
+- **State** — one Zustand store (`lib/store/`) in five slices (simulation, incidents, preferences, volunteer, tickets); the 6-second crowd/match simulation tick drives the ticker, the bowl, the vendor waits, the transport watch and the fan chat's prompt context, exactly as before.
+- **Three.js layer** — `@react-three/fiber` + `drei`. One shared, transparent, demand-rendered canvas drives every tilt card through the scene graph (the camera is pinned so world units equal CSS pixels and the derived perspective is the original `perspective(700px)`); card DOM stays in the document via portal anchors, so focus order, screen-reader order and the reveal CSS are unchanged. The hero player/trophy, the ghost word and the Live Pulse bowl (extruded annulus wedges, canvas-textured pitch, curve-driven ball) render in small section-local canvases at the exact z-index of the DOM layers they replace. Reduced-motion, touch-only and no-WebGL users get the plain DOM rendering.
+- **GenAI layer** — the Claude API (`claude-sonnet-4-6`) called **server-side only**, from eight Next.js API routes (`app/api/*`) through a single `callClaude()` entry point (`lib/claude.ts`) holding `ANTHROPIC_API_KEY` in `.env.local`. Each route re-validates its inputs with zod plus the same allowlist/sanitization functions the client uses, recomputes deterministic results (routes, evacuation plans) server-side, and rate-limits per IP. Every AI feature keeps its non-AI degradation path in the client.
+- **Business logic** — `lib/logic.js` and `lib/logic.test.js` moved **verbatim** from the original build (zero content rewrite); the pure functions are imported by both client components and API routes, and the test suite still runs with Node alone.
 
 ## Judging criteria
 
@@ -52,26 +58,34 @@ A single static HTML file (`stadiumsense.html`) containing hand-written HTML, CS
 |---|---|
 | Problem alignment | All four personas served: fan chat (multilingual, accessible, congestion-aware), volunteer SOP assistant, staff incident triage with cluster escalation, organizer briefings and advisory broadcast — over one shared live state. |
 | Code quality | Pure logic isolated in `logic.js` and mirrored verbatim in the HTML; single `callClaude()` entry point; targeted per-element DOM updates; no framework, no build step, no placeholders. |
-| Security | No API key anywhere in client code; all user/model text rendered via `textContent` (zero unsafe `innerHTML`); `sanitizeUserText()` on every free-text input; `isValidZoneId()` allowlist validation; per-action rate limits (chat 2.5s, incident 3s, briefing 5s, SOP 2.5s); `AbortController` timeouts on every call. |
+| Security | `ANTHROPIC_API_KEY` lives server-side only (`.env.local`, read by the API routes — never shipped to the browser); clients send only small dynamic values (message text, zone id, language), never prompt shape; every route re-validates with zod + `isValidZoneId()` allowlists and `sanitizeUserText()` on every free-text input; per-action client rate limits plus per-IP server rate limits; request timeouts on every call; all user/model text rendered as React text (no `dangerouslySetInnerHTML`). |
 | Efficiency | Knowledge bases defined once as constants; crowd simulation on a fixed 6-second `setInterval`; zone cards, ticker, and chat messages updated element-by-element rather than re-rendering sections. |
 | Testing | 92 zero-dependency tests in `logic.test.js` (`node:assert/strict` only) — every pure function has multiple cases including boundary values, empty inputs, wrong types, and empty arrays, with per-test PASS/FAIL output, a summary count line, and a non-zero exit code on failure. |
 | Accessibility | Skip link, `tablist`/`tab`/`tabpanel` with arrow-key navigation, labelled inputs (`.sr-only` where visually redundant), `aria-live` chat and feeds, visible `:focus-visible` outlines, high-contrast mode, simple-language mode, `prefers-reduced-motion` support (ticker stops scrolling but keeps updating), voice input, and text-to-speech. |
 
 ## Running it
 
-**The app:** open `stadiumsense.html` directly in any modern browser — no build step, no server, no dependencies. (If your environment doesn't transparently authenticate calls to the Claude API, every AI feature degrades gracefully to its offline fallback, so the app remains fully usable.)
+**The app:**
+
+```
+npm install
+cp .env.local.example .env.local   # add your ANTHROPIC_API_KEY
+npm run dev                        # http://localhost:3000
+```
+
+Without an API key every AI feature degrades gracefully to its offline fallback, so the app remains fully usable. `npm run build && npm start` for a production build.
 
 **The tests:**
 
 ```
-node logic.test.js
+npm run test:logic
 ```
 
-Expected output: one `PASS` line per test and a final `92 passed, 0 failed, 92 total`, exiting `0` on success and `1` on any failure.
+Expected output: one `PASS` line per test and a final `92 passed, 0 failed, 92 total`, exiting `0` on success and `1` on any failure. (`lib/logic.test.js` is the original zero-dependency suite, unchanged.)
 
 ## Honest limitations & next steps
 
-Being plain about what this is: the occupancy data is a simulated random walk, not sensor input; **Meridian Field is a fictional venue** with a fictional layout; the venue graph the route finder searches is a hand-built 8-node approximation, not a real floor plan; and the client calls the Claude API directly on the assumption that the environment proxies authentication — a real deployment must route all AI calls through a **server-side proxy** that holds the key, enforces rate limits centrally, and logs usage. Advisory and incident state is per-browser, not shared across real clients.
+Being plain about what this is: the occupancy data is a simulated random walk, not sensor input; **Meridian Field is a fictional venue** with a fictional layout; the venue graph the route finder searches is a hand-built 8-node approximation, not a real floor plan. AI calls now go through server-side API routes holding the key, but the per-IP rate limiter is in-memory — it does not survive multi-instance scaling and would need a shared store (e.g. Redis) in a real deployment. Advisory and incident state is per-browser, not shared across real clients, and volunteer verification is a frontend simulation (see the BACKEND TODO in `components/volunteer-hub/VolunteerSection.tsx`).
 
 Concrete next steps:
 
