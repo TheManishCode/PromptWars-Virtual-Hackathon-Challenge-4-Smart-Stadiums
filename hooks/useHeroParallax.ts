@@ -1,0 +1,43 @@
+"use client";
+
+import { useEffect } from "react";
+import { useReducedMotion } from "./useMediaFlags";
+
+/* DOM hero parallax: player and ghost word drift at different depths.
+   Same unbounded scrollY multipliers as the original (0.16 / 0.008deg,
+   -0.05), computed synchronously on scroll with an rAF pass on top
+   purely for frame-aligned smoothing. Skipped entirely under
+   prefers-reduced-motion, exactly like before. */
+export function useHeroParallax() {
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    const heroPlayer = document.getElementById("hero-player");
+    const ghostWord = document.getElementById("ghost-word");
+    if (!heroPlayer) return;
+
+    const applyParallax = () => {
+      const y = window.scrollY;
+      heroPlayer.style.transform = "translate3d(0," + y * 0.16 + "px,0) rotate(" + y * 0.008 + "deg)";
+      if (ghostWord) ghostWord.style.transform = "translate3d(" + y * -0.05 + "px,0,0)";
+    };
+    let parallaxRaf = false;
+    const onParallaxScroll = () => {
+      applyParallax();
+      if (parallaxRaf) return;
+      parallaxRaf = true;
+      requestAnimationFrame(() => {
+        parallaxRaf = false;
+        applyParallax();
+      });
+    };
+    window.addEventListener("scroll", onParallaxScroll, { passive: true });
+    applyParallax();
+    return () => {
+      window.removeEventListener("scroll", onParallaxScroll);
+      heroPlayer.style.transform = "";
+      if (ghostWord) ghostWord.style.transform = "";
+    };
+  }, [reducedMotion]);
+}
