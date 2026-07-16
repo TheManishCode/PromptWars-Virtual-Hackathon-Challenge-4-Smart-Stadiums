@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useStore } from "@/lib/store";
+import { collectI18nItems } from "@/lib/i18n";
 import { useSimulationTick } from "@/hooks/useSimulationTick";
 import { useHeroParallax } from "@/hooks/useHeroParallax";
 import { Ticker } from "@/components/layout/Ticker";
@@ -34,6 +35,12 @@ export function AppShell() {
   useEffect(() => {
     document.documentElement.classList.toggle("hc", highContrast);
   }, [highContrast]);
+
+  // Walk the rendered DOM once so translatePage() has text/attr nodes to
+  // swap — without this the language switcher has nothing to translate.
+  useEffect(() => {
+    collectI18nItems();
+  }, []);
 
   return (
     <>

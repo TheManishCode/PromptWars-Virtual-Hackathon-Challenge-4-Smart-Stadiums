@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Reveal } from "@/components/ui/Reveal";
 import { Tilt } from "@/components/ui/Tilt";
 
@@ -58,7 +59,15 @@ const GROUPS: { letter: string; bg: string; delay?: 1 | 2 | 3; rows: StandingRow
   },
 ];
 
+/* Group / knockout cards, redesigned after a stacked mobile-card deck
+   reference: two dimmed "ghost" cards peek out behind the front cover, the
+   cover carries a huge index number in the group's tint, and a tap flips
+   the whole card over (3D rotateY) to reveal the standings table on the
+   back — mirroring the cover-to-detail swipe transition in the reference. */
 export function GroupsSection() {
+  const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  const toggle = (letter: string) => setFlipped((f) => ({ ...f, [letter]: !f[letter] }));
+
   return (
     <section className="inner groups-wrap" id="groups" aria-label="Group and knockout">
       <div className="groups-head">
@@ -70,52 +79,90 @@ export function GroupsSection() {
       </div>
 
       <div className="groups-grid">
-        {GROUPS.map(({ letter, bg, delay, rows }) => (
-          <Tilt key={letter} className="shield" delay={delay} style={{ background: bg }}>
-            <div className="shield-inner">
-              <div className="shield-head" style={{ backgroundColor: bg }}>
-                <svg className="shield-crest" viewBox="0 0 44 50" aria-hidden="true">
-                  <path
-                    d="M22 1 L41 8 L41 24 Q41 40 22 49 Q3 40 3 24 L3 8 Z"
-                    fill="rgba(255,255,255,0.16)"
-                    stroke="rgba(255,255,255,0.6)"
-                    strokeWidth="1.5"
-                  />
-                  <text x="22" y="32" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="800" fontSize="21" fill="#fff">
-                    {letter}
-                  </text>
-                </svg>
-                <span className="shield-label">Group {letter}</span>
-              </div>
-              <div className="st-head">
-                <span></span>
-                <span></span>
-                <span className="st-team">Team</span>
-                <span className="st-pld">Pld</span>
-                <span className="st-pts">Pts</span>
-              </div>
-              <ul className="standings">
-                {rows.map((r) => (
-                  <li key={r.team} className={r.qualifies ? "qualifies" : undefined}>
-                    <span className="st-rank">{r.rank}</span>
-                    <span className="flag" aria-hidden="true">
-                      {r.flag}
+        {GROUPS.map(({ letter, bg, delay, rows }, i) => {
+          const isFlipped = !!flipped[letter];
+          return (
+            <Tilt key={letter} className="group-deck" delay={delay}>
+              <div className="deck-ghost deck-ghost-2" style={{ backgroundColor: bg }} aria-hidden="true" />
+              <div className="deck-ghost deck-ghost-1" style={{ backgroundColor: bg }} aria-hidden="true" />
+
+              <div className="group-flip-wrap">
+                <div className={"group-flip" + (isFlipped ? " is-flipped" : "")}>
+                  <button
+                    type="button"
+                    className="group-face group-face-front"
+                    style={{ backgroundColor: bg }}
+                    onClick={() => toggle(letter)}
+                    aria-expanded={isFlipped}
+                    aria-label={`Group ${letter} — show standings`}
+                  >
+                    <span className="group-index">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="group-face-bottom">
+                      <svg className="shield-crest" viewBox="0 0 44 50" aria-hidden="true">
+                        <path
+                          d="M22 1 L41 8 L41 24 Q41 40 22 49 Q3 40 3 24 L3 8 Z"
+                          fill="rgba(255,255,255,0.16)"
+                          stroke="rgba(255,255,255,0.6)"
+                          strokeWidth="1.5"
+                        />
+                        <text
+                          x="22"
+                          y="32"
+                          textAnchor="middle"
+                          fontFamily="Poppins, sans-serif"
+                          fontWeight="800"
+                          fontSize="21"
+                          fill="#fff"
+                        >
+                          {letter}
+                        </text>
+                      </svg>
+                      <span className="shield-label">Group {letter}</span>
+                      <span className="group-cta">View standings ›</span>
                     </span>
-                    <span className="st-team">{r.team}</span>
-                    <span className="st-pld">{r.pld}</span>
-                    <span className="st-pts">{r.pts}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="shield-note">
-                <span className="chev" aria-hidden="true">
-                  ▸▸
-                </span>
-                Top 2 advance to the Round of 16
-              </p>
-            </div>
-          </Tilt>
-        ))}
+                  </button>
+
+                  <div className="group-face group-face-back">
+                    <div className="st-head">
+                      <span></span>
+                      <span></span>
+                      <span className="st-team">Team</span>
+                      <span className="st-pld">Pld</span>
+                      <span className="st-pts">Pts</span>
+                    </div>
+                    <ul className="standings">
+                      {rows.map((r) => (
+                        <li key={r.team} className={r.qualifies ? "qualifies" : undefined}>
+                          <span className="st-rank">{r.rank}</span>
+                          <span className="flag" aria-hidden="true">
+                            {r.flag}
+                          </span>
+                          <span className="st-team">{r.team}</span>
+                          <span className="st-pld">{r.pld}</span>
+                          <span className="st-pts">{r.pts}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="shield-note">
+                      <span className="chev" aria-hidden="true">
+                        ▸▸
+                      </span>
+                      Top 2 advance to the Round of 16
+                    </p>
+                    <button
+                      type="button"
+                      className="group-back-close"
+                      onClick={() => toggle(letter)}
+                      aria-label={`Group ${letter} — back to cover`}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </Tilt>
+          );
+        })}
       </div>
     </section>
   );

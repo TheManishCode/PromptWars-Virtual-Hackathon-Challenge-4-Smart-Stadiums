@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { Reveal } from "@/components/ui/Reveal";
 import { Tilt } from "@/components/ui/Tilt";
@@ -25,6 +25,27 @@ export function PlayersSection() {
   const reducedMotion = useReducedMotion();
   const scrollBy = (left: number) =>
     trackRef.current?.scrollBy({ left, behavior: reducedMotion ? "auto" : "smooth" });
+
+  // Marks whichever card is most centered in the track as "is-active" so it
+  // scales up while its neighbors recede — gives next/previous a sense of
+  // motion beyond the raw scroll.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const cards = Array.from(track.querySelectorAll<HTMLElement>(".player-card"));
+    if (!cards.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          entry.target.classList.toggle("is-active", entry.intersectionRatio > 0.6);
+        });
+      },
+      { root: track, threshold: [0, 0.6, 1] }
+    );
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <section className="inner players-wrap" id="players" aria-label="Iconic players">
