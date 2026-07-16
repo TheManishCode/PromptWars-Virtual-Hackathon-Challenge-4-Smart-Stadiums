@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { useSimulationTick } from "@/hooks/useSimulationTick";
+import { useHeroParallax } from "@/hooks/useHeroParallax";
 import { useGlBridge } from "@/hooks/useGlBridge";
 import { SceneCanvas } from "@/components/three/SceneCanvas";
 import { Ticker } from "@/components/layout/Ticker";
@@ -27,6 +28,8 @@ import { OpsSection } from "@/components/ops-center/OpsSection";
 export function AppShell() {
   useSimulationTick();
   const glBridge = useGlBridge();
+  // DOM parallax only when the WebGL hero isn't driving the same layers
+  useHeroParallax(!glBridge);
 
   // High contrast stays classList-driven on <html>, same as the original,
   // so every `html.hc` rule in the ported stylesheet keeps working.

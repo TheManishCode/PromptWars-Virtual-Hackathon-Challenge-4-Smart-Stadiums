@@ -3,16 +3,18 @@
 import { useEffect } from "react";
 import { useReducedMotion } from "./useMediaFlags";
 
-/* Hero parallax: player, trophy and ghost word drift at different depths.
-   Same unbounded scrollY multipliers as the original (0.16 / 0.008deg,
-   0.06, -0.05), computed synchronously on scroll with an rAF pass on top
-   purely for frame-aligned smoothing. Skipped entirely under
-   prefers-reduced-motion, exactly like before. */
-export function useHeroParallax() {
+/* DOM hero parallax: player, trophy and ghost word drift at different
+   depths. Same unbounded scrollY multipliers as the original (0.16 /
+   0.008deg, 0.06, -0.05), computed synchronously on scroll with an rAF
+   pass on top purely for frame-aligned smoothing. Skipped entirely under
+   prefers-reduced-motion, exactly like before, and disabled (enabled =
+   false) when the WebGL hero drives the same layers through the scene
+   graph — a DOM transform would move the slots the planes track. */
+export function useHeroParallax(enabled = true) {
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (reducedMotion) return;
+    if (!enabled || reducedMotion) return;
     const heroPlayer = document.getElementById("hero-player");
     const heroTrophy = document.getElementById("hero-trophy");
     const ghostWord = document.getElementById("ghost-word");
@@ -42,5 +44,5 @@ export function useHeroParallax() {
       if (heroTrophy) heroTrophy.style.transform = "";
       if (ghostWord) ghostWord.style.transform = "";
     };
-  }, [reducedMotion]);
+  }, [enabled, reducedMotion]);
 }

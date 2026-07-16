@@ -1,10 +1,11 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
-import type { Group, PerspectiveCamera } from "three";
+import type { Group } from "three";
 import { subscribeCards, getCards, type GLCardEntry } from "./cardRegistry";
+import { UiCamera } from "./uiCamera";
 
 /* ============================================================
    One shared WebGL stage for the whole page.
@@ -18,22 +19,7 @@ import { subscribeCards, getCards, type GLCardEntry } from "./cardRegistry";
    with where its placeholder sits in the document.
    ============================================================ */
 
-const CAMERA_DIST = 700;
 const DEG = Math.PI / 180;
-
-function UiCamera() {
-  const camera = useThree((s) => s.camera) as PerspectiveCamera;
-  const size = useThree((s) => s.size);
-  useLayoutEffect(() => {
-    camera.fov = (2 * Math.atan(size.height / 2 / CAMERA_DIST) * 180) / Math.PI;
-    camera.near = 10;
-    camera.far = 4000;
-    camera.position.set(0, 0, CAMERA_DIST);
-    camera.updateProjectionMatrix();
-    invalidate();
-  }, [camera, size]);
-  return null;
-}
 
 /** Nearest ancestor that can clip the placeholder (a scroll container
     like the players carousel). The card's fixed anchor escapes that

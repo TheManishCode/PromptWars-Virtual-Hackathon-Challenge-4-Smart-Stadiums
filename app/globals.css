@@ -788,3 +788,14 @@ details.about td:first-child { color: var(--white); font-weight: 500; }
    anchor inside it hosts the visible, interactive content. */
 .gl-placeholder { visibility: hidden; }
 .gl-card-anchor { visibility: visible; position: fixed; inset: 0; pointer-events: none; }
+
+/* Dedicated section-local WebGL layers (hero, ghost word, bowl): each
+   sits at the exact z-index of the DOM layer it replaces, because the
+   original interleaves them with real content (player below headline,
+   ghost word below the match cards) — ordering a single full-page
+   canvas could never reproduce. */
+.gl-layer { position: absolute; inset: 0; pointer-events: none; }
+.gl-layer > div, .gl-layer canvas { width: 100% !important; height: 100% !important; }
+.hero-gl { z-index: 1; }
+.ghost-gl { z-index: 0; }
+.bowl-gl .gl-layer { position: absolute; inset: 0; }
