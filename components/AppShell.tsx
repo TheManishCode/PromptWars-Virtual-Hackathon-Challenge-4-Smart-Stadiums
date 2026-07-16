@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { useSimulationTick } from "@/hooks/useSimulationTick";
+import { useGlBridge } from "@/hooks/useGlBridge";
+import { SceneCanvas } from "@/components/three/SceneCanvas";
 import { Ticker } from "@/components/layout/Ticker";
 import { Nav } from "@/components/layout/Nav";
 import { Footer } from "@/components/layout/Footer";
@@ -24,6 +26,7 @@ import { OpsSection } from "@/components/ops-center/OpsSection";
    the slab backgrounds and the gap between them are part of the design. */
 export function AppShell() {
   useSimulationTick();
+  const glBridge = useGlBridge();
 
   // High contrast stays classList-driven on <html>, same as the original,
   // so every `html.hc` rule in the ported stylesheet keeps working.
@@ -64,6 +67,8 @@ export function AppShell() {
       </main>
 
       <Footer />
+
+      {glBridge && <SceneCanvas />}
     </>
   );
 }

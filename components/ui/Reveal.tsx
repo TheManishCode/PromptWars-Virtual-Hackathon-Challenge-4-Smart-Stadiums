@@ -1,6 +1,6 @@
 "use client";
 
-import { type ElementType, type ReactNode } from "react";
+import { createElement, type ElementType, type ReactNode } from "react";
 import { useReveal } from "@/hooks/useReveal";
 
 /* Scroll-reveal wrapper: same .reveal/.in CSS transition as the original,
@@ -20,9 +20,6 @@ export function Reveal({
 } & Record<string, unknown>) {
   const ref = useReveal<HTMLElement>();
   const classes = ["reveal", delay ? `rv${delay}` : "", className].filter(Boolean).join(" ");
-  return (
-    <Tag ref={ref} className={classes} {...rest}>
-      {children}
-    </Tag>
-  );
+  // createElement instead of <Tag> — TS can't type JSX over a dynamic tag union
+  return createElement(Tag, { ref, className: classes, ...rest }, children);
 }

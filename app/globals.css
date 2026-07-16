@@ -774,14 +774,17 @@ details.about td:first-child { color: var(--white); font-weight: 500; }
 
 /* ============================================================
    Three.js bridge additions (new in the Next.js port; the classic
-   DOM path is untouched). A bridged card keeps an aria-hidden
-   placeholder occupying its original grid/flex track; the
-   accessible content renders inside the shared WebGL-aligned Html
-   layer positioned over it every frame.
+   DOM path is untouched). A bridged card keeps a placeholder
+   occupying its original grid/flex track; the real card content
+   stays inside it in the DOM (so tab and reader order are
+   unchanged) and is visually positioned by the shared scene graph
+   through drei's <Html transform>.
    ============================================================ */
 .gl-stage { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
 .gl-stage canvas { pointer-events: none !important; }
 /* drei <Html transform> subtree — re-enable interaction for card content */
 .gl-card-html { pointer-events: auto; }
-/* placeholder keeps layout + pointer tracking but hides its cloned visuals */
-.gl-placeholder, .gl-placeholder * { visibility: hidden !important; }
+/* The placeholder keeps the card's slot but paints nothing itself; the
+   anchor inside it hosts the visible, interactive content. */
+.gl-placeholder { visibility: hidden; }
+.gl-card-anchor { visibility: visible; position: fixed; inset: 0; pointer-events: none; }
