@@ -6,8 +6,7 @@ import { AI_MIN_INTERVAL_MS } from "@/lib/constants";
 import { badRequest, isAllowedOrigin, forbidden, zoneIdSchema, languageSchema, occupancyByIdSchema } from "@/lib/apiShared";
 import { zoneName, occupancySnapshot } from "@/lib/helpers";
 import { answerFromKBFallback, sanitizeUserText, STADIUM_KB } from "@/lib/logic.js";
-import { loadCurrentOccupancy, occupancyUnavailable } from "@/lib/server/occupancy";
-import { databaseUnavailable } from "@/lib/server/db";
+import { loadCurrentOccupancy } from "@/lib/server/occupancy";
 import { loadFanAdvisories } from "@/lib/server/advisories";
 
 const bodySchema = z.object({
@@ -42,28 +41,31 @@ export async function POST(request: Request) {
   if (limit) return limit;
 
   const { message, zone, language, simpleLanguage, history, context } = parsed.data;
-  let occupancy: Record<string, number>;
-  try {
-    occupancy = await loadCurrentOccupancy();
-  } catch (error) {
-    return occupancyUnavailable(error) ?? databaseUnavailable(error)
-      ?? Response.json({ error: "Unable to load occupancy" }, { status: 500 });
-  }
   const text = sanitizeUserText(message, 500);
   if (!text) return badRequest("Empty message");
 
-  let liveContext: string | undefined;
+  // Live occupancy and advisories are context enrichment, not a hard
+  // requirement — if the store is unavailable (DB down, stale snapshot, or
+  // not configured), the assistant still answers routes, gates, transport and
+  // accessibility via AI, just without live crowd data. Only a total AI
+  // failure drops to the offline venue guide (catch on callAi below).
+  let occupancy: Record<string, number> = {};
   try {
-    const activeAdvisories = await loadFanAdvisories(zone, language);
-    liveContext = JSON.stringify({
-      ...(context?.match ? { match: sanitizeUserText(context.match, 140) } : {}),
-      ...(context?.weather ? { weather: sanitizeUserText(context.weather, 60) } : {}),
-      ...(context?.shuttleMins != null ? { nextShuttleMinutes: Math.round(context.shuttleMins) } : {}),
-      ...(activeAdvisories.length ? { activeAdvisories } : {}),
-    });
-  } catch (error) {
-    return databaseUnavailable(error) ?? Response.json({ error: "Unable to load advisories" }, { status: 500 });
-  }
+    occupancy = await loadCurrentOccupancy();
+  } catch { /* answer without live occupancy */ }
+
+  let activeAdvisories: string[] = [];
+  try {
+    activeAdvisories = await loadFanAdvisories(zone, language);
+  } catch { /* answer without live advisories */ }
+
+  const liveParts = {
+    ...(context?.match ? { match: sanitizeUserText(context.match, 140) } : {}),
+    ...(context?.weather ? { weather: sanitizeUserText(context.weather, 60) } : {}),
+    ...(context?.shuttleMins != null ? { nextShuttleMinutes: Math.round(context.shuttleMins) } : {}),
+    ...(activeAdvisories.length ? { activeAdvisories } : {}),
+  };
+  const liveContext = Object.keys(liveParts).length ? JSON.stringify(liveParts) : undefined;
 
   // The provider chain takes (system, userText) — render the recent turns
   // into the user text so any provider gets the same conversation view.

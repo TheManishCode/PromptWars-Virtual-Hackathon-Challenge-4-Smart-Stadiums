@@ -10,7 +10,7 @@ import Anthropic from "@anthropic-ai/sdk";
 /* Every tunable has an env override (see .env.local.example) so models,
    sampling and provider order can change per deployment without a code
    edit — the literals here are only the defaults. */
-const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-4-6";
+const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-haiku-4-5-20251001";
 const NVIDIA_MODEL = process.env.NVIDIA_MODEL || "meta/llama-3.1-8b-instruct";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 const AI_TEMPERATURE = Number(process.env.AI_TEMPERATURE ?? 0.3);
