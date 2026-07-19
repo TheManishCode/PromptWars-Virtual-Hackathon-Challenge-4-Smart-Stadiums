@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
-import { Reveal } from "@/components/ui/Reveal";
 import { allowCall } from "@/hooks/useRateLimitedAction";
 import { postAi } from "@/hooks/useAiCall";
 import { ZONE_LIST, ZONE_IDS } from "@/lib/helpers";
@@ -49,10 +48,9 @@ export function RouteFinderPanel() {
     };
   }, []);
 
-  /* "From" tracks the fan's self-reported zone by default — on a real
-     deployment this is the QR/NFC checkpoint scan setting current position.
-     Adjusted during render (not in an effect) per the React guidance for
-     state that follows a prop. */
+  /* "From" tracks the fan's self-reported zone by default — adjusted during
+     render (not in an effect) per the React guidance for state that follows
+     a prop. */
   const [prevFanZone, setPrevFanZone] = useState(fanZone);
   if (fanZone !== prevFanZone) {
     setPrevFanZone(fanZone);
@@ -97,17 +95,19 @@ export function RouteFinderPanel() {
   }
 
   return (
-    <Reveal className="panel" delay={1} id="route-panel">
-      <span className="agent-tag">Navigation Agent</span>
-      <h3>Route finder</h3>
-      <p className="sub">
-        A* routing over the venue map, weighted live by crowd, accessibility and safety — pick a priority and it finds
-        the path, not just an answer.
+    <div className="blade console flex h-full flex-col p-6" id="route-panel">
+      <span className="agent-tag self-start">Navigation Agent</span>
+      <h3 className="display mt-3 text-2xl">Route finder</h3>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+        A* routing over the venue map, weighted live by crowd, accessibility
+        and safety. Pick a priority and it finds the path, not just an answer.
       </p>
-      <form onSubmit={onSubmit}>
-        <div className="form-row">
-          <label htmlFor="route-from">From</label>
-          <select id="route-from" value={fromId} onChange={(e) => setFromId(e.target.value)}>
+      <form onSubmit={onSubmit} className="mt-4 grid gap-4">
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="route-from">
+            From
+          </label>
+          <select id="route-from" className="field" value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {ZONE_LIST.map((z) => (
               <option key={z.id} value={z.id}>
                 {z.name}
@@ -115,9 +115,11 @@ export function RouteFinderPanel() {
             ))}
           </select>
         </div>
-        <div className="form-row">
-          <label htmlFor="route-to">To</label>
-          <select id="route-to" value={toId} onChange={(e) => setToId(e.target.value)}>
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="route-to">
+            To
+          </label>
+          <select id="route-to" className="field" value={toId} onChange={(e) => setToId(e.target.value)}>
             {ZONE_LIST.map((z) => (
               <option key={z.id} value={z.id}>
                 {z.name}
@@ -125,9 +127,16 @@ export function RouteFinderPanel() {
             ))}
           </select>
         </div>
-        <div className="form-row">
-          <label htmlFor="route-mode">Priority</label>
-          <select id="route-mode" value={mode} onChange={(e) => setMode(e.target.value as RouteMode)}>
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="route-mode">
+            Priority
+          </label>
+          <select
+            id="route-mode"
+            className="field"
+            value={mode}
+            onChange={(e) => setMode(e.target.value as RouteMode)}
+          >
             <option value="fastest">Fastest</option>
             <option value="crowd">Least crowded</option>
             <option value="wheelchair">Wheelchair accessible</option>
@@ -135,23 +144,35 @@ export function RouteFinderPanel() {
             <option value="family">Family-friendly</option>
           </select>
         </div>
-        <div className="form-actions">
-          <button className="wine-btn" type="submit">
+        <div className="flex flex-wrap items-center gap-3">
+          <button className="btn btn-volt" type="submit">
             Find route
           </button>
-          <span className="status-note" aria-live="polite">
+          <span className="text-[13px] text-muted" aria-live="polite">
             {status}
           </span>
         </div>
       </form>
-      <ol className="incident-feed" aria-live="polite" aria-label="Route steps">
-        {steps.map((line, i) => (
-          <li key={i}>{line}</li>
-        ))}
-      </ol>
-      <div className="tinted-box" aria-live="polite">
-        {explain}
-      </div>
-    </Reveal>
+
+      {steps.length > 0 && (
+        <ol
+          aria-live="polite"
+          aria-label="Route steps"
+          className="mt-4 list-decimal space-y-1.5 border-t border-line-soft pl-5 pt-4 text-[13.5px] leading-relaxed"
+        >
+          {steps.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ol>
+      )}
+      {explain && (
+        <div
+          aria-live="polite"
+          className="mt-4 rounded border border-volt/25 bg-volt/5 px-3 py-2 text-[13.5px] leading-relaxed"
+        >
+          {explain}
+        </div>
+      )}
+    </div>
   );
 }

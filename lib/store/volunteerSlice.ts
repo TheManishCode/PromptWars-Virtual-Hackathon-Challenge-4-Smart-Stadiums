@@ -10,8 +10,10 @@ export interface VolunteerSlice {
   volunteerTasks: VolunteerTask[]; // newest first
   taskCounter: number;
   submitVolunteerProfile: (profile: VolunteerProfile) => void;
-  /** The demo auto-approval that stands in for the manual review queue. */
-  markVolunteerVerified: () => void;
+  /** Explicit, user-triggered demo control standing in for the organizer's
+      invitation flow. Never called automatically — the security handoff
+      forbids simulated background verification. */
+  simulateOrganizerApproval: () => void;
   submitTask: (task: Omit<VolunteerTask, "id" | "status" | "assignee" | "createdMs">) => void;
   acceptTask: (taskId: string) => void;
   markTaskDone: (taskId: string) => void;
@@ -49,7 +51,7 @@ export const createVolunteerSlice: StateCreator<VolunteerSlice, [], [], Voluntee
       volunteerRoster: upsertRoster(state.volunteerRoster, profile),
     })),
 
-  markVolunteerVerified: () => {
+  simulateOrganizerApproval: () => {
     const p = get().volunteerProfile;
     if (!p || p.status !== "pending") return;
     const verified: VolunteerProfile = { ...p, status: "verified" };

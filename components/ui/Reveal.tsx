@@ -1,25 +1,47 @@
 "use client";
 
-import { createElement, type ElementType, type ReactNode } from "react";
-import { useReveal } from "@/hooks/useReveal";
+import type { ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { fadeUp, staggerChildren, viewportOnce } from "@/lib/motion";
 
-/* Scroll-reveal wrapper: same .reveal/.in CSS transition as the original,
-   driven by the shared IntersectionObserver. `delay` maps to the original
-   rv1/rv2/rv3 stagger classes. */
+/* One-shot entrance on viewport enter. `stagger` makes the wrapper an
+   orchestrator whose direct motion-children cascade in. */
 export function Reveal({
-  as: Tag = "div",
-  delay,
-  className = "",
   children,
-  ...rest
+  className,
+  stagger = false,
+  delay = 0,
 }: {
-  as?: ElementType;
-  delay?: 1 | 2 | 3;
+  children: ReactNode;
   className?: string;
-  children?: ReactNode;
-} & Record<string, unknown>) {
-  const ref = useReveal<HTMLElement>();
-  const classes = ["reveal", delay ? `rv${delay}` : "", className].filter(Boolean).join(" ");
-  // createElement instead of <Tag> — TS can't type JSX over a dynamic tag union
-  return createElement(Tag, { ref, className: classes, ...rest }, children);
+  stagger?: boolean;
+  delay?: number;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      className={className}
+      variants={stagger ? staggerChildren(0.07, delay) : fadeUp}
+      initial={reduce ? false : "hidden"}
+      whileInView="show"
+      viewport={viewportOnce}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/* Child item for a staggering Reveal wrapper. */
+export function RevealItem({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <motion.div className={className} variants={fadeUp}>
+      {children}
+    </motion.div>
+  );
 }

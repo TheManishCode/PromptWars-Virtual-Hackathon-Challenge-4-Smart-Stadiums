@@ -1,57 +1,60 @@
 "use client";
 
-import { Reveal } from "@/components/ui/Reveal";
+import { Reveal, RevealItem } from "@/components/ui/Reveal";
+import { KineticHeading } from "@/components/ui/KineticHeading";
 
 const ARTICLES = [
   {
-    meta: "15 Jun · 5 Min",
-    title: "Fan Festival™ stages first full-scale test event",
+    meta: "15 Jun / 5 min",
+    title: "Fan Festival stages first full-scale test event",
     body: "Sixty thousand simulated fans, seven languages, one assistant. The dress rehearsal pushed the routing engine through a full match-day surge.",
     href: "#fan",
-    delay: undefined,
   },
   {
-    meta: "13 Jun · 4 Min",
+    meta: "13 Jun / 4 min",
     title: "Meridian to host trophy tour's closing leg",
     body: "The famous prize has undertaken a global tour in recent months, visiting every qualified nation before settling at Meridian Field.",
     href: "#news",
-    delay: 1 as const,
   },
   {
-    meta: "11 Jun · 6 Min",
-    title: "Gate C — a tribute to the stadium's south side",
-    body: "Long before kickoff, the south plaza was the city's meeting point. Now its gate carries the heaviest flow — and the smartest routing.",
+    meta: "11 Jun / 6 min",
+    title: "Gate C, a tribute to the stadium's south side",
+    body: "Long before kickoff, the south plaza was the city's meeting point. Now its gate carries the heaviest flow, and the smartest routing.",
     href: "#pulse",
-    delay: 2 as const,
   },
 ];
 
 export function NewsSection() {
   return (
-    <section className="inner news-wrap" id="news" aria-label="News updates">
-      <div className="news-top">
-        <Reveal as="h2" className="sec-head">
-          News
-          <br />
-          <span className="tone">Updates</span>
-        </Reveal>
-        <Reveal as="p" className="blurb" delay={1}>
-          The FIFA World Cup 2026 comes to Meridian Field — and for the first time, one AI reasoning layer runs the fan
-          experience and the ops room together.
-        </Reveal>
-      </div>
+    <section id="news" aria-label="News updates" className="relative">
+      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+        <KineticHeading lines={["From the", "Press room"]} className="text-5xl sm:text-6xl lg:text-7xl" />
 
-      <div className="news-grid">
-        {ARTICLES.map(({ meta, title, body, href, delay }) => (
-          <Reveal as="article" key={title} className="news-card" delay={delay}>
-            <p className="news-meta">{meta}</p>
-            <h3>{title}</h3>
-            <p>{body}</p>
-            <a className="wine-btn" href={href}>
-              Read More ▸
-            </a>
-          </Reveal>
-        ))}
+        <Reveal stagger className="mt-12">
+          {ARTICLES.map(({ meta, title, body, href }, i) => (
+            <RevealItem key={title}>
+              <article
+                className={
+                  "grid gap-4 py-8 md:grid-cols-[140px_1fr_auto] md:items-baseline " +
+                  (i > 0 ? "border-t border-line" : "")
+                }
+              >
+                <p className="m-0 font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted">
+                  {meta}
+                </p>
+                <div>
+                  <h3 className="display text-2xl sm:text-3xl">{title}</h3>
+                  <p className="mb-0 mt-2 max-w-[62ch] text-[14px] leading-relaxed text-muted">
+                    {body}
+                  </p>
+                </div>
+                <a className="btn btn-ghost self-center" href={href}>
+                  Read more
+                </a>
+              </article>
+            </RevealItem>
+          ))}
+        </Reveal>
       </div>
     </section>
   );

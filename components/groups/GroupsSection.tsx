@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Reveal } from "@/components/ui/Reveal";
-import { Tilt } from "@/components/ui/Tilt";
+import { motion } from "motion/react";
+import { Reveal, RevealItem } from "@/components/ui/Reveal";
+import { KineticHeading } from "@/components/ui/KineticHeading";
+import { useReducedMotion } from "@/hooks/useMediaFlags";
 
 interface StandingRow {
   rank: number;
@@ -13,10 +15,9 @@ interface StandingRow {
   qualifies: boolean;
 }
 
-const GROUPS: { letter: string; bg: string; delay?: 1 | 2 | 3; rows: StandingRow[] }[] = [
+const GROUPS: { letter: string; rows: StandingRow[] }[] = [
   {
     letter: "A",
-    bg: "var(--g-a)",
     rows: [
       { rank: 1, flag: "🇳🇱", team: "Netherlands", pld: 3, pts: 7, qualifies: true },
       { rank: 2, flag: "🇪🇨", team: "Ecuador", pld: 3, pts: 4, qualifies: true },
@@ -26,8 +27,6 @@ const GROUPS: { letter: string; bg: string; delay?: 1 | 2 | 3; rows: StandingRow
   },
   {
     letter: "B",
-    bg: "var(--g-b)",
-    delay: 1,
     rows: [
       { rank: 1, flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", team: "England", pld: 3, pts: 7, qualifies: true },
       { rank: 2, flag: "🇺🇸", team: "USA", pld: 3, pts: 5, qualifies: true },
@@ -37,8 +36,6 @@ const GROUPS: { letter: string; bg: string; delay?: 1 | 2 | 3; rows: StandingRow
   },
   {
     letter: "C",
-    bg: "var(--g-c)",
-    delay: 2,
     rows: [
       { rank: 1, flag: "🇦🇷", team: "Argentina", pld: 3, pts: 6, qualifies: true },
       { rank: 2, flag: "🇵🇱", team: "Poland", pld: 3, pts: 4, qualifies: true },
@@ -48,8 +45,6 @@ const GROUPS: { letter: string; bg: string; delay?: 1 | 2 | 3; rows: StandingRow
   },
   {
     letter: "D",
-    bg: "var(--g-d)",
-    delay: 3,
     rows: [
       { rank: 1, flag: "🇫🇷", team: "France", pld: 3, pts: 6, qualifies: true },
       { rank: 2, flag: "🇦🇺", team: "Australia", pld: 3, pts: 6, qualifies: true },
@@ -59,110 +54,91 @@ const GROUPS: { letter: string; bg: string; delay?: 1 | 2 | 3; rows: StandingRow
   },
 ];
 
-/* Group / knockout cards, redesigned after a stacked mobile-card deck
-   reference: two dimmed "ghost" cards peek out behind the front cover, the
-   cover carries a huge index number in the group's tint, and a tap flips
-   the whole card over (3D rotateY) to reveal the standings table on the
-   back — mirroring the cover-to-detail swipe transition in the reference. */
+/* Group cards flip in real 3D (rotateY) from a display cover to the
+   standings table on the back. */
 export function GroupsSection() {
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  const reduce = useReducedMotion();
   const toggle = (letter: string) => setFlipped((f) => ({ ...f, [letter]: !f[letter] }));
 
   return (
-    <section className="inner groups-wrap" id="groups" aria-label="Group and knockout">
-      <div className="groups-head">
-        <Reveal as="h2" className="sec-head">
-          <span className="tone">Group</span> <span className="and-word">and</span>
-          <br />
-          Knockout
-        </Reveal>
-      </div>
+    <section id="groups" aria-label="Group and knockout" className="relative">
+      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+        <KineticHeading lines={["Group stage,", "Settled live"]} className="text-5xl sm:text-6xl lg:text-7xl" />
 
-      <div className="groups-grid">
-        {GROUPS.map(({ letter, bg, delay, rows }, i) => {
-          const isFlipped = !!flipped[letter];
-          return (
-            <Tilt key={letter} className="group-deck" delay={delay}>
-              <div className="deck-ghost deck-ghost-2" style={{ backgroundColor: bg }} aria-hidden="true" />
-              <div className="deck-ghost deck-ghost-1" style={{ backgroundColor: bg }} aria-hidden="true" />
-
-              <div className="group-flip-wrap">
-                <div className={"group-flip" + (isFlipped ? " is-flipped" : "")}>
-                  <button
-                    type="button"
-                    className="group-face group-face-front"
-                    style={{ backgroundColor: bg }}
-                    onClick={() => toggle(letter)}
-                    aria-expanded={isFlipped}
-                    aria-label={`Group ${letter} — show standings`}
+        <Reveal stagger className="mt-12 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {GROUPS.map(({ letter, rows }) => {
+            const isFlipped = !!flipped[letter];
+            return (
+              <RevealItem key={letter}>
+                <div className="h-[320px] [perspective:1100px]">
+                  <motion.div
+                    className="relative h-full w-full [transform-style:preserve-3d]"
+                    animate={{ rotateY: isFlipped ? 180 : 0 }}
+                    transition={
+                      reduce ? { duration: 0 } : { type: "spring", stiffness: 170, damping: 26 }
+                    }
                   >
-                    <span className="group-index">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="group-face-bottom">
-                      <svg className="shield-crest" viewBox="0 0 44 50" aria-hidden="true">
-                        <path
-                          d="M22 1 L41 8 L41 24 Q41 40 22 49 Q3 40 3 24 L3 8 Z"
-                          fill="rgba(255,255,255,0.16)"
-                          stroke="rgba(255,255,255,0.6)"
-                          strokeWidth="1.5"
-                        />
-                        <text
-                          x="22"
-                          y="32"
-                          textAnchor="middle"
-                          fontFamily="Poppins, sans-serif"
-                          fontWeight="800"
-                          fontSize="21"
-                          fill="#fff"
-                        >
-                          {letter}
-                        </text>
-                      </svg>
-                      <span className="shield-label">Group {letter}</span>
-                      <span className="group-cta">View standings ›</span>
-                    </span>
-                  </button>
-
-                  <div className="group-face group-face-back">
-                    <div className="st-head">
-                      <span></span>
-                      <span></span>
-                      <span className="st-team">Team</span>
-                      <span className="st-pld">Pld</span>
-                      <span className="st-pts">Pts</span>
-                    </div>
-                    <ul className="standings">
-                      {rows.map((r) => (
-                        <li key={r.team} className={r.qualifies ? "qualifies" : undefined}>
-                          <span className="st-rank">{r.rank}</span>
-                          <span className="flag" aria-hidden="true">
-                            {r.flag}
-                          </span>
-                          <span className="st-team">{r.team}</span>
-                          <span className="st-pld">{r.pld}</span>
-                          <span className="st-pts">{r.pts}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="shield-note">
-                      <span className="chev" aria-hidden="true">
-                        ▸▸
-                      </span>
-                      Top 2 advance to the Round of 16
-                    </p>
+                    {/* cover */}
                     <button
                       type="button"
-                      className="group-back-close"
                       onClick={() => toggle(letter)}
-                      aria-label={`Group ${letter} — back to cover`}
+                      aria-expanded={isFlipped}
+                      aria-label={`Group ${letter} — show standings`}
+                      className="blade console absolute inset-0 flex cursor-pointer flex-col justify-between p-6 text-left [backface-visibility:hidden]"
                     >
-                      ×
+                      <span className="display-ghost display text-[7rem] leading-none">{letter}</span>
+                      <span>
+                        <span className="display block text-2xl">Group {letter}</span>
+                        <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.14em] text-volt">
+                          View standings
+                        </span>
+                      </span>
                     </button>
-                  </div>
+
+                    {/* standings */}
+                    <div className="console absolute inset-0 flex flex-col p-4 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th scope="col" aria-label="Rank">#</th>
+                            <th scope="col">Team</th>
+                            <th scope="col" className="num">Pld</th>
+                            <th scope="col" className="num">Pts</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((r) => (
+                            <tr key={r.team} className={r.qualifies ? "text-ink" : "text-muted"}>
+                              <td className="num">{r.rank}</td>
+                              <td>
+                                <span aria-hidden="true" className="mr-1.5">{r.flag}</span>
+                                {r.team}
+                              </td>
+                              <td className="num">{r.pld}</td>
+                              <td className="num font-semibold">{r.pts}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <p className="mb-0 mt-auto pt-3 text-[12px] text-muted">
+                        Top 2 advance to the Round of 16
+                      </p>
+                      <button
+                        type="button"
+                        className="chip absolute right-3 top-3"
+                        onClick={() => toggle(letter)}
+                        aria-label={`Group ${letter} — back to cover`}
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </motion.div>
                 </div>
-              </div>
-            </Tilt>
-          );
-        })}
+              </RevealItem>
+            );
+          })}
+        </Reveal>
       </div>
     </section>
   );

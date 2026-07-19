@@ -17,6 +17,15 @@ export const ZONE_COLORS: Record<string, string> = {
   critical: "var(--z-critical)",
 };
 
+/* WebGL can't resolve CSS custom properties — keep in sync with the
+   --z-* tokens in app/globals.css. */
+export const ZONE_COLORS_HEX: Record<string, string> = {
+  low: "#66736D",
+  normal: "#37A873",
+  elevated: "#E8B33C",
+  critical: "#E4523F",
+};
+
 export function bowlPoint(rx: number, ry: number, deg: number): [number, number] {
   const rad = ((deg - 90) * Math.PI) / 180;
   return [BOWL.cx + rx * Math.cos(rad), BOWL.cy + ry * Math.sin(rad)];

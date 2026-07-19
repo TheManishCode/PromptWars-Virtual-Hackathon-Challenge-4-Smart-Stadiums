@@ -1,44 +1,42 @@
 "use client";
 
-import { SkylineSvg } from "@/components/svg/decorative";
-
 export function Footer() {
   return (
-    <footer className="footer-wrap" aria-label="Footer">
-      <div className="inner">
-        <div className="footer-cols">
+    <footer aria-label="Footer" className="relative z-10 border-t border-line">
+      <div className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6">
+        <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <div>
-            <a href="#stadiums">Stadium</a>
-            <a href="#groups">World cup</a>
-            <a href="#fan">Fan Guide</a>
+            <span aria-hidden="true" className="display-ghost display block text-[15vw] leading-none md:text-[7.5rem]">
+              Meridian 26
+            </span>
           </div>
-          <div>
-            <a href="#news">Adventure</a>
-            <a href="#news">Art &amp; Culture</a>
-            <a href="#fan">Cultural Awareness</a>
-            <a href="#stadiums">Stay Meridian</a>
-          </div>
-          <div>
-            <a href="#news">Facebook</a>
-            <a href="#news">Twitter</a>
-            <a href="#news">Youtube</a>
-            <a href="#news">Instagram</a>
-          </div>
+          <nav aria-label="Explore" className="flex flex-col gap-2 text-[14px]">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">Explore</span>
+            <a className="text-muted no-underline hover:text-volt" href="#gates">Venue</a>
+            <a className="text-muted no-underline hover:text-volt" href="#groups">Groups</a>
+            <a className="text-muted no-underline hover:text-volt" href="#history">History</a>
+            <a className="text-muted no-underline hover:text-volt" href="#news">News</a>
+          </nav>
+          <nav aria-label="Assist" className="flex flex-col gap-2 text-[14px]">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">Assist</span>
+            <a className="text-muted no-underline hover:text-volt" href="#fan">Fan companion</a>
+            <a className="text-muted no-underline hover:text-volt" href="#tickets">Tickets</a>
+            <a className="text-muted no-underline hover:text-volt" href="#volunteers">Volunteer hub</a>
+            <a className="text-muted no-underline hover:text-volt" href="#ops">Ops center</a>
+          </nav>
+          <nav aria-label="Legal" className="flex flex-col gap-2 text-[14px]">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">Legal</span>
+            <a className="text-muted no-underline hover:text-volt" href="#main">Privacy policy</a>
+            <a className="text-muted no-underline hover:text-volt" href="#main">Terms of service</a>
+          </nav>
         </div>
-        <div className="footer-legal">
-          <a href="#main">Privacy Policy</a>
-          <a href="#main">Terms of Service</a>
-          <a href="#main">Advertise</a>
-          <span>All rights reserved by Meridian&apos;26</span>
-        </div>
-        <p className="footer-note">
-          All match, occupancy, incident, and transport data on this page is simulated for demonstration. A real
-          deployment would apply the tournament&apos;s data protection policy to any personal or operational data it
-          handles.
+
+        <p className="mt-12 max-w-[72ch] border-t border-line-soft pt-6 text-[12.5px] leading-relaxed text-muted">
+          All match, occupancy, incident, and transport data on this page is simulated for
+          demonstration. A real deployment would apply the tournament&apos;s data protection policy
+          to any personal or operational data it handles.
         </p>
       </div>
-
-      <SkylineSvg />
     </footer>
   );
 }

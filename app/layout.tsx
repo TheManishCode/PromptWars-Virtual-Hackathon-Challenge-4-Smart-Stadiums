@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { Inter, Poppins, JetBrains_Mono } from "next/font/google";
+import { Archivo, Barlow_Condensed, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const poppins = Poppins({
-  variable: "--font-poppins",
+const barlow = Barlow_Condensed({
+  variable: "--font-barlow",
   subsets: ["latin"],
   weight: ["500", "600", "700", "800"],
 });
@@ -21,7 +21,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StadiumSense AI — Meridian Worldcup 2026",
+  title: "StadiumSense — Meridian World Cup 2026",
+  description:
+    "Live stadium operations, fan guidance, and volunteer coordination for the Meridian World Cup 2026.",
 };
 
 export default function RootLayout({
@@ -32,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${poppins.variable} ${jetbrainsMono.variable}`}
+      className={`${archivo.variable} ${barlow.variable} ${jetbrainsMono.variable}`}
     >
       <body>{children}</body>
     </html>

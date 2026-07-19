@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
-import { Reveal } from "@/components/ui/Reveal";
+import { Reveal, RevealItem } from "@/components/ui/Reveal";
+import { KineticHeading } from "@/components/ui/KineticHeading";
 import { allowCall } from "@/hooks/useRateLimitedAction";
 import { postAi } from "@/hooks/useAiCall";
 import { ZONE_LIST, ZONE_IDS, zoneName } from "@/lib/helpers";
@@ -12,21 +13,21 @@ import type { TicketRegistration } from "@/lib/types";
 import { sanitizeUserText, isValidZoneId, isValidVolunteerId, parseLanguageList } from "@/lib/logic.js";
 
 const TASK_STATUS_LABELS: Record<string, string> = { open: "Open", claimed: "In progress", done: "Done" };
+const STATUS_BADGE: Record<string, string> = {
+  open: "border-volt/50 text-volt",
+  claimed: "border-z-elevated/50 text-z-elevated",
+  done: "border-z-normal/50 text-z-normal",
+};
 
-/* ============================================================
-   BACKEND TODO — volunteer identity verification
-   Everything here is still the original's frontend simulation: the
-   "manual review" is a setTimeout, files never leave this tab, and the
-   verified status lives in client state. The original source carries the
-   full 7-point plan (auth, upload endpoint, KYC vendor, review queue,
-   server-owned status, retention, server-side task writes) — that plan
-   applies unchanged to these components once a backend exists.
-   ============================================================ */
+/* Per the security handoff: volunteers are verified through organizer-issued
+   single-use invitations, never by uploading documents. This demo collects
+   contact basics only; the pending -> verified step is an explicit,
+   clearly-labeled demo control instead of a fake background review. */
 
 function VolunteerProfilePanel() {
   const profile = useStore((s) => s.volunteerProfile);
   const submitVolunteerProfile = useStore((s) => s.submitVolunteerProfile);
-  const markVolunteerVerified = useStore((s) => s.markVolunteerVerified);
+  const simulateOrganizerApproval = useStore((s) => s.simulateOrganizerApproval);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [status, setStatus] = useState("");
@@ -35,12 +36,7 @@ function VolunteerProfilePanel() {
   const [volId, setVolId] = useState("");
   const [langs, setLangs] = useState("");
   const [phone, setPhone] = useState("");
-  const [govIdName, setGovIdName] = useState("");
-  const [selfieName, setSelfieName] = useState("");
-  const govIdRef = useRef<HTMLInputElement>(null);
-  const selfieRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
-  const reviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function openModal() {
     triggerRef.current = document.activeElement as HTMLElement;
@@ -49,8 +45,6 @@ function VolunteerProfilePanel() {
     setVolId(p ? p.id : "");
     setLangs(p ? p.languages.join(", ") : "");
     setPhone(p ? p.phone : "");
-    setGovIdName("");
-    setSelfieName("");
     setModalStatus("");
     setModalOpen(true);
   }
@@ -76,38 +70,21 @@ function VolunteerProfilePanel() {
     const id = volId.trim();
     const languages = parseLanguageList(langs);
     const cleanPhone = sanitizeUserText(phone, 30);
-    const govIdFile = govIdRef.current?.files?.[0];
-    const selfieFile = selfieRef.current?.files?.[0];
 
     if (!cleanName) return setModalStatus("Enter your name.");
     if (!isValidVolunteerId(id)) return setModalStatus("Volunteer ID must look like V-1042 (letters, dash, digits).");
     if (!cleanPhone) return setModalStatus("Enter a phone number or radio channel ops can reach you on.");
-    if (!govIdFile) return setModalStatus("Attach a photo or scan of your government ID.");
-    if (!selfieFile) return setModalStatus("Attach a selfie.");
 
     submitVolunteerProfile({
       name: cleanName,
       id: id.toUpperCase(),
       languages,
       phone: cleanPhone,
-      govIdFileName: govIdFile.name,
-      selfieFileName: selfieFile.name,
       status: "pending",
       submittedMs: Date.now(),
     });
     closeModal();
-    setStatus("Submitted for manual review.");
-
-    /* Frontend-only stand-in for the real review queue: auto-approves after
-       a short delay so the badge and gating are demoable without a backend. */
-    if (reviewTimer.current) clearTimeout(reviewTimer.current);
-    reviewTimer.current = setTimeout(() => {
-      const p = useStore.getState().volunteerProfile;
-      if (p && p.status === "pending") {
-        markVolunteerVerified();
-        setStatus("Verified — you can now submit and accept tasks.");
-      }
-    }, 3500);
+    setStatus("Profile saved. Verification is issued by the organizer — no documents are collected.");
   }
 
   const initials = profile
@@ -116,96 +93,112 @@ function VolunteerProfilePanel() {
 
   return (
     <>
-      <Reveal className="panel">
-        <h3>Volunteer profile</h3>
-        <p className="sub">
+      <div className="blade console p-6">
+        <h3 className="display text-2xl">Volunteer profile</h3>
+        <p className="mt-2 max-w-[62ch] text-[13.5px] leading-relaxed text-muted">
           {!profile
-            ? "Verify your identity once to submit or accept tasks below."
+            ? "Register once to submit or accept tasks below. Verification comes from an organizer-issued invitation; this app never asks for ID documents or selfies."
             : profile.status === "verified"
-              ? "Your accreditation is verified — you can submit and accept tasks."
-              : "Your documents are with staff for manual review."}
+              ? "Your accreditation is verified. You can submit and accept tasks."
+              : "Profile saved. Waiting on the organizer's verification."}
         </p>
+
         {profile && (
-          <div>
-            <div className="vol-profile-card">
-              <div className="vol-avatar">{initials}</div>
-              <div>
-                <div className="vol-profile-name">
-                  {profile.name} · {profile.id}
-                  <span className={"badge " + profile.status}>
-                    {profile.status === "verified" ? "✓ Verified Volunteer" : "Pending review"}
-                  </span>
-                </div>
-                <div className="vol-profile-meta">
-                  {profile.languages.length ? "Speaks " + profile.languages.join(", ") : "No languages listed"}
-                </div>
+          <div className="mt-4 flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded bg-surface-2 font-mono text-[15px] font-bold text-volt">
+              {initials}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold">
+                {profile.name} / {profile.id}
+                <span
+                  className={
+                    "rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-wide " +
+                    (profile.status === "verified"
+                      ? "border-z-normal/50 text-z-normal"
+                      : "border-z-elevated/50 text-z-elevated")
+                  }
+                >
+                  {profile.status === "verified" ? "Verified volunteer" : "Pending"}
+                </span>
+              </div>
+              <div className="text-[12.5px] text-muted">
+                {profile.languages.length ? "Speaks " + profile.languages.join(", ") : "No languages listed"}
               </div>
             </div>
           </div>
         )}
-        <div className="form-actions">
-          <button className="wine-btn" type="button" onClick={openModal}>
-            {profile ? "Edit profile" : "Become a verified volunteer"}
+
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button className="btn btn-volt" type="button" onClick={openModal}>
+            {profile ? "Edit profile" : "Register as a volunteer"}
           </button>
-          <span className="status-note" aria-live="polite">
+          {profile && profile.status === "pending" && (
+            <button className="btn btn-ghost" type="button" onClick={simulateOrganizerApproval}>
+              Simulate organizer approval (demo)
+            </button>
+          )}
+          <span className="text-[13px] text-muted" aria-live="polite">
             {status}
           </span>
         </div>
-      </Reveal>
+      </div>
 
-      {/* Volunteer verification popup — NOT a page navigation. */}
+      {/* Volunteer registration popup — NOT a page navigation. */}
       {modalOpen && (
         <div
-          className="modal-overlay"
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-pitch/80 p-4 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="vol-modal-title">
-            <button className="modal-close" type="button" aria-label="Close" onClick={closeModal}>
-              ✕
+          <div
+            className="console relative w-full max-w-md p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="vol-modal-title"
+          >
+            <button className="chip absolute right-4 top-4" type="button" aria-label="Close" onClick={closeModal}>
+              Close
             </button>
-            <h3 id="vol-modal-title">Become a verified volunteer</h3>
-            <p className="sub">
-              Government ID + a selfie go to manual review before you get a Verified Volunteer badge. Prototype note:
-              no file leaves this browser tab yet — see the code comments for the real upload/review pipeline this
-              will call.
+            <h3 id="vol-modal-title" className="display text-2xl">
+              Register as a volunteer
+            </h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">
+              Contact details only. Accreditation itself is issued by the
+              organizer through their roster invitations, so no ID documents,
+              selfies, or biometric data are ever uploaded here.
             </p>
-            <form onSubmit={onModalSubmit}>
-              <div className="form-row">
-                <label htmlFor="vol-modal-name">Name</label>
-                <input id="vol-modal-name" type="text" maxLength={60} placeholder="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+            <form onSubmit={onModalSubmit} className="mt-4 grid gap-4">
+              <div className="grid gap-2">
+                <label className="text-[13px] font-medium" htmlFor="vol-modal-name">
+                  Name
+                </label>
+                <input id="vol-modal-name" className="field" type="text" maxLength={60} placeholder="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              <div className="form-row">
-                <label htmlFor="vol-modal-id">Volunteer ID</label>
-                <input id="vol-modal-id" type="text" maxLength={12} placeholder="e.g. V-1042" autoComplete="off" value={volId} onChange={(e) => setVolId(e.target.value)} />
+              <div className="grid gap-2">
+                <label className="text-[13px] font-medium" htmlFor="vol-modal-id">
+                  Volunteer ID
+                </label>
+                <input id="vol-modal-id" className="field" type="text" maxLength={12} placeholder="e.g. V-1042" autoComplete="off" value={volId} onChange={(e) => setVolId(e.target.value)} />
               </div>
-              <div className="form-row">
-                <label htmlFor="vol-modal-langs">Languages you speak</label>
-                <input id="vol-modal-langs" type="text" maxLength={120} placeholder="e.g. English, Hindi, Spanish" autoComplete="off" value={langs} onChange={(e) => setLangs(e.target.value)} />
+              <div className="grid gap-2">
+                <label className="text-[13px] font-medium" htmlFor="vol-modal-langs">
+                  Languages you speak
+                </label>
+                <input id="vol-modal-langs" className="field" type="text" maxLength={120} placeholder="e.g. English, Hindi, Spanish" autoComplete="off" value={langs} onChange={(e) => setLangs(e.target.value)} />
               </div>
-              <div className="form-row">
-                <label htmlFor="vol-modal-phone">Phone or radio channel</label>
-                <input id="vol-modal-phone" type="tel" maxLength={30} placeholder="e.g. +1 555-0142 or Channel 4" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <div className="grid gap-2">
+                <label className="text-[13px] font-medium" htmlFor="vol-modal-phone">
+                  Phone or radio channel
+                </label>
+                <input id="vol-modal-phone" className="field" type="tel" maxLength={30} placeholder="e.g. +1 555-0142 or Channel 4" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
-              <fieldset className="form-row" style={{ border: "none", padding: 0, marginTop: 12 }}>
-                <legend style={{ fontWeight: 600, fontSize: 13, marginBottom: 6, padding: 0 }}>Identity documents</legend>
-                <div className="form-row" style={{ marginTop: 0 }}>
-                  <label htmlFor="vol-modal-govid">Government ID (photo or scan)</label>
-                  <input id="vol-modal-govid" type="file" accept="image/*,.pdf" ref={govIdRef} onChange={() => setGovIdName(govIdRef.current?.files?.[0]?.name ?? "")} />
-                  <span className="file-note">{govIdName}</span>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="vol-modal-selfie">Selfie</label>
-                  <input id="vol-modal-selfie" type="file" accept="image/*" capture="user" ref={selfieRef} onChange={() => setSelfieName(selfieRef.current?.files?.[0]?.name ?? "")} />
-                  <span className="file-note">{selfieName}</span>
-                </div>
-              </fieldset>
-              <div className="form-actions">
-                <button className="wine-btn" type="submit">
-                  Submit for review
+              <div className="flex flex-wrap items-center gap-3">
+                <button className="btn btn-volt" type="submit">
+                  Save profile
                 </button>
-                <span className="status-note" aria-live="polite">
+                <span className="text-[13px] text-muted" aria-live="polite">
                   {modalStatus}
                 </span>
               </div>
@@ -229,7 +222,7 @@ function TaskSubmitPanel() {
     e.preventDefault();
     const state = useStore.getState();
     if (!(state.volunteerProfile && state.volunteerProfile.status === "verified")) {
-      setStatus("Verify your identity above before submitting a task.");
+      setStatus("Verify your accreditation above before submitting a task.");
       return;
     }
     const cleanTitle = sanitizeUserText(title, 80);
@@ -247,13 +240,15 @@ function TaskSubmitPanel() {
   }
 
   return (
-    <Reveal className="panel" delay={1}>
-      <h3>Submit a task</h3>
-      <p className="sub">Post a task for other verified volunteers to accept.</p>
-      <form onSubmit={onSubmit}>
-        <div className="form-row">
-          <label htmlFor="task-zone">Zone</label>
-          <select id="task-zone" value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
+    <div className="console p-6">
+      <h3 className="display text-2xl">Submit a task</h3>
+      <p className="mt-2 text-[13.5px] text-muted">Post a task for other verified volunteers to accept.</p>
+      <form onSubmit={onSubmit} className="mt-4 grid gap-4">
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="task-zone">
+            Zone
+          </label>
+          <select id="task-zone" className="field" value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
             {ZONE_LIST.map((z) => (
               <option key={z.id} value={z.id}>
                 {z.name}
@@ -261,91 +256,110 @@ function TaskSubmitPanel() {
             ))}
           </select>
         </div>
-        <div className="form-row">
-          <label htmlFor="task-title">Task</label>
-          <input id="task-title" type="text" maxLength={80} placeholder="e.g. Guide fans to accessible seating" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="task-title">
+            Task
+          </label>
+          <input id="task-title" className="field" type="text" maxLength={80} placeholder="e.g. Guide fans to accessible seating" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="form-row">
-          <label htmlFor="task-desc">Details</label>
-          <textarea id="task-desc" maxLength={300} rows={2} placeholder="What needs doing, and by when?" value={desc} onChange={(e) => setDesc(e.target.value)} />
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="task-desc">
+            Details
+          </label>
+          <textarea id="task-desc" className="field resize-none" maxLength={300} rows={2} placeholder="What needs doing, and by when?" value={desc} onChange={(e) => setDesc(e.target.value)} />
         </div>
-        <div className="form-row">
-          <label htmlFor="task-langs">Languages needed</label>
-          <input id="task-langs" type="text" maxLength={120} placeholder="e.g. Hindi, Spanish" value={langs} onChange={(e) => setLangs(e.target.value)} />
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="task-langs">
+            Languages needed
+          </label>
+          <input id="task-langs" className="field" type="text" maxLength={120} placeholder="e.g. Hindi, Spanish" value={langs} onChange={(e) => setLangs(e.target.value)} />
         </div>
-        <div className="form-actions">
-          <button className="wine-btn" type="submit">
+        <div className="flex flex-wrap items-center gap-3">
+          <button className="btn btn-volt" type="submit">
             Submit task
           </button>
-          <span className="status-note" aria-live="polite">
+          <span className="text-[13px] text-muted" aria-live="polite">
             {status}
           </span>
         </div>
       </form>
-    </Reveal>
+    </div>
   );
 }
 
+/* Ticket lookup follows the backend contract shape: exact order reference
+   plus the phone's last four digits, both required — no name-based browsing. */
 function TicketLookupPanel() {
   const profile = useStore((s) => s.volunteerProfile);
   const verified = !!(profile && profile.status === "verified");
-  const [query, setQuery] = useState("");
+  const [orderRef, setOrderRef] = useState("");
+  const [phoneLast4, setPhoneLast4] = useState("");
   const [status, setStatus] = useState("");
   const [results, setResults] = useState<TicketRegistration[]>([]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!verified) return; // defense in depth — the form is hidden for unverified volunteers already
-    const q = sanitizeUserText(query, 60).toLowerCase();
-    if (!q) {
+    const ref = sanitizeUserText(orderRef, 40).toLowerCase();
+    const last4 = phoneLast4.replace(/\D/g, "");
+    if (!ref || last4.length !== 4) {
       setResults([]);
-      setStatus("Enter a name or order reference to search.");
+      setStatus("Enter the exact order reference and the last 4 digits of the fan's phone.");
       return;
     }
-    const matches = useStore
-      .getState()
-      .ticketRegistrations.filter((r) => r.name.toLowerCase().includes(q) || r.orderRef.toLowerCase().includes(q));
+    const matches = useStore.getState().ticketRegistrations.filter((r) => {
+      const digits = r.phone.replace(/\D/g, "");
+      return r.orderRef.toLowerCase() === ref && digits.endsWith(last4);
+    });
     setResults(matches);
     setStatus(matches.length ? matches.length + " match" + (matches.length === 1 ? "" : "es") + " found." : "No matching registration found.");
   }
 
   return (
-    <Reveal className="panel" delay={2}>
-      <h3>Look up a fan&apos;s ticket</h3>
-      <p className="sub">
+    <div className="console p-6">
+      <h3 className="display text-2xl">Look up a fan&apos;s ticket</h3>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
         {verified
-          ? "Search by the fan's name or order reference to find their seat and contact number."
-          : "Verify your identity above to search fans who've registered their seat and contact details."}
+          ? "Both fields are required, and they must match exactly — there is no browsing by name."
+          : "Verify your accreditation above to look up fans who registered their seat details."}
       </p>
       {verified && (
-        <form onSubmit={onSubmit}>
-          <div className="form-row">
-            <label htmlFor="ticket-lookup-query">Search by name or order reference</label>
-            <input id="ticket-lookup-query" type="text" maxLength={60} placeholder="e.g. Noah or MRD-88213" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <form onSubmit={onSubmit} className="mt-4 grid gap-4">
+          <div className="grid gap-2">
+            <label className="text-[13px] font-medium" htmlFor="ticket-lookup-ref">
+              Order reference
+            </label>
+            <input id="ticket-lookup-ref" className="field" type="text" maxLength={40} placeholder="e.g. MRD-88213" value={orderRef} onChange={(e) => setOrderRef(e.target.value)} />
           </div>
-          <div className="form-actions">
-            <button className="wine-btn" type="submit">
+          <div className="grid gap-2">
+            <label className="text-[13px] font-medium" htmlFor="ticket-lookup-phone">
+              Last 4 digits of their phone
+            </label>
+            <input id="ticket-lookup-phone" className="field" type="text" inputMode="numeric" maxLength={4} placeholder="e.g. 0110" value={phoneLast4} onChange={(e) => setPhoneLast4(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn btn-volt" type="submit">
               Search
             </button>
-            <span className="status-note" aria-live="polite">
+            <span className="text-[13px] text-muted" aria-live="polite">
               {status}
             </span>
           </div>
         </form>
       )}
-      <ul className="roster-list" aria-live="polite" aria-label="Matching fan ticket registrations">
+      <ul className="m-0 mt-4 list-none space-y-3 p-0" aria-live="polite" aria-label="Matching fan ticket registrations">
         {verified &&
           results.map((r) => (
-            <li key={r.id}>
-              <span className="roster-name">{r.name + (r.orderRef ? " · " + r.orderRef : "")}</span>
-              <span className="roster-meta">{r.seatDetails || "No seat details given"}</span>
-              <a className="roster-contact" href={"tel:" + r.phone.replace(/[^0-9+]/g, "")} aria-label={"Call " + r.name + " at " + r.phone}>
+            <li key={r.id} className="rounded border border-line-soft bg-surface-2/70 px-4 py-3 text-[13.5px]">
+              <span className="block font-semibold">{r.name + (r.orderRef ? " / " + r.orderRef : "")}</span>
+              <span className="block text-muted">{r.seatDetails || "No seat details given"}</span>
+              <a className="text-volt" href={"tel:" + r.phone.replace(/[^0-9+]/g, "")} aria-label={"Call " + r.name + " at " + r.phone}>
                 {r.phone}
               </a>
             </li>
           ))}
       </ul>
-    </Reveal>
+    </div>
   );
 }
 
@@ -358,41 +372,50 @@ function TaskBoardPanel() {
   const verified = !!(profile && profile.status === "verified");
 
   return (
-    <Reveal className="panel" delay={1}>
-      <h3>Open tasks</h3>
-      <p className="sub">
-        Accept a task to claim it — your name and languages attach to it for every volunteer to see, and the entry
-        updates like a merged diff.
+    <div className="console p-6">
+      <h3 className="display text-2xl">Open tasks</h3>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+        Accept a task to claim it. Your name and languages attach to it for
+        every volunteer to see, and the entry updates like a merged diff.
       </p>
-      {gateNote && <span className="status-note">{gateNote}</span>}
-      <ul className="task-board" aria-live="polite" aria-label="Volunteer task board">
+      {gateNote && <span className="mt-2 block text-[13px] text-z-elevated">{gateNote}</span>}
+      <ul className="m-0 mt-4 list-none space-y-4 p-0" aria-live="polite" aria-label="Volunteer task board">
         {tasks.map((task) => (
-          <li key={task.id}>
-            <div className="task-head">
-              <span className="task-pr-id">#{task.id.replace("t-", "")}</span>
-              <h4>{task.title}</h4>
-              <span className={"badge " + task.status}>{TASK_STATUS_LABELS[task.status] || task.status}</span>
+          <li key={task.id} className="rounded border border-line-soft bg-surface-2/60 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] text-muted">#{task.id.replace("t-", "")}</span>
+              <h4 className="m-0 flex-1 text-[14.5px] font-semibold">{task.title}</h4>
+              <span
+                className={
+                  "rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-wide " +
+                  (STATUS_BADGE[task.status] || "border-line text-muted")
+                }
+              >
+                {TASK_STATUS_LABELS[task.status] || task.status}
+              </span>
             </div>
-            <p className="task-zone">{zoneName(task.zoneId)}</p>
-            {task.description && <p className="task-desc">{task.description}</p>}
+            <p className="m-0 mt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+              {zoneName(task.zoneId)}
+            </p>
+            {task.description && <p className="m-0 mt-2 text-[13px] leading-relaxed text-muted">{task.description}</p>}
             {task.languagesNeeded.length > 0 && (
-              <div className="lang-tags">
+              <div className="mt-2 flex flex-wrap gap-1.5">
                 {task.languagesNeeded.map((lang) => (
-                  <span key={lang} className="lang-tag">
+                  <span key={lang} className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">
                     {lang}
                   </span>
                 ))}
               </div>
             )}
             {task.status === "open" ? (
-              <div className="task-actions">
+              <div className="mt-3">
                 <button
-                  className="wine-btn"
+                  className="btn btn-ghost"
                   type="button"
                   aria-label={"Accept task: " + task.title}
                   onClick={() => {
                     if (!verified) {
-                      setGateNote("Verify your identity above before accepting a task.");
+                      setGateNote("Verify your accreditation above before accepting a task.");
                       return;
                     }
                     acceptTask(task.id);
@@ -403,22 +426,22 @@ function TaskBoardPanel() {
               </div>
             ) : (
               <>
-                <div className="task-diff">
-                  <div className="diff-line diff-remove">- assignee: unassigned</div>
-                  <div className="diff-line diff-add">
-                    {"+ assignee: " + task.assignee!.name + " (" + task.assignee!.volunteerId + ") · speaks " +
-                      (task.assignee!.languages.length ? task.assignee!.languages.join(", ") : "—")}
+                <div className="mt-3 rounded bg-pitch/70 p-3 font-mono text-[11.5px] leading-relaxed">
+                  <div className="text-z-critical">- assignee: unassigned</div>
+                  <div className="text-z-normal">
+                    {"+ assignee: " + task.assignee!.name + " (" + task.assignee!.volunteerId + ") / speaks " +
+                      (task.assignee!.languages.length ? task.assignee!.languages.join(", ") : "none listed")}
                   </div>
                   {task.status === "done" && (
                     <>
-                      <div className="diff-line diff-remove">- status: in progress</div>
-                      <div className="diff-line diff-add">+ status: done</div>
+                      <div className="text-z-critical">- status: in progress</div>
+                      <div className="text-z-normal">+ status: done</div>
                     </>
                   )}
                 </div>
                 {task.status === "claimed" && verified && profile!.id === task.assignee!.volunteerId && (
-                  <div className="task-actions">
-                    <button className="wine-btn" type="button" aria-label={"Mark done: " + task.title} onClick={() => markTaskDone(task.id)}>
+                  <div className="mt-3">
+                    <button className="btn btn-ghost" type="button" aria-label={"Mark done: " + task.title} onClick={() => markTaskDone(task.id)}>
                       Mark done
                     </button>
                   </div>
@@ -428,7 +451,7 @@ function TaskBoardPanel() {
           </li>
         ))}
       </ul>
-    </Reveal>
+    </div>
   );
 }
 
@@ -478,11 +501,11 @@ function SopPanel() {
   };
 
   return (
-    <Reveal className="panel" delay={2}>
+    <div className="console p-6">
       <span className="agent-tag">Volunteer Assistant</span>
-      <h3>Volunteer SOP assistant</h3>
-      <p className="sub">Fast triage from approved procedures — never invented protocol.</p>
-      <div className="chips" style={{ marginTop: 6 }}>
+      <h3 className="display mt-3 text-2xl">SOP assistant</h3>
+      <p className="mt-2 text-[13.5px] text-muted">Fast triage from approved procedures — never invented protocol.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
         <button className="chip" onClick={() => askSop("What is the protocol when a lost child is found?")}>
           Lost child
         </button>
@@ -496,10 +519,27 @@ function SopPanel() {
           Evacuation
         </button>
       </div>
-      <div className="chat-window small i18n-skip" ref={chatRef} role="log" aria-live="polite" aria-label="SOP assistant messages">
+      <div
+        ref={chatRef}
+        role="log"
+        aria-live="polite"
+        aria-label="SOP assistant messages"
+        className="i18n-skip mt-4 h-44 space-y-3 overflow-y-auto rounded border border-line-soft bg-pitch/60 p-4"
+      >
         {messages.map((m, i) => (
-          <div key={i} className={"msg " + m.role}>
-            <p>{m.text}</p>
+          <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
+            <div
+              className={
+                "max-w-[85%] rounded px-3 py-2 text-[13.5px] leading-relaxed " +
+                (m.role === "user"
+                  ? "bg-volt text-pitch"
+                  : m.role === "error"
+                    ? "border border-z-critical/50 bg-surface-2 text-z-critical"
+                    : "bg-surface-2 text-ink")
+              }
+            >
+              <p className="m-0">{m.text}</p>
+            </div>
           </div>
         ))}
       </div>
@@ -509,12 +549,13 @@ function SopPanel() {
           submit();
         }}
       >
-        <div className="chat-input-row">
+        <div className="mt-3 flex items-end gap-2">
           <label className="sr-only" htmlFor="sop-input">
             Ask the SOP assistant
           </label>
           <textarea
             id="sop-input"
+            className="field flex-1 resize-none"
             maxLength={300}
             rows={2}
             placeholder="Ask about a procedure…"
@@ -527,39 +568,43 @@ function SopPanel() {
               }
             }}
           />
-          <button className="wine-btn" type="submit" style={{ padding: "13px 24px" }} disabled={busy}>
+          <button className="btn btn-volt" type="submit" disabled={busy}>
             Ask
           </button>
         </div>
       </form>
-    </Reveal>
+    </div>
   );
 }
 
 export function VolunteerSection() {
   return (
-    <section className="inner volunteer-wrap" id="volunteer" aria-label="Volunteer hub">
-      <Reveal as="h2" className="sec-head">
-        Volunteer
-        <br />
-        <span className="tone">Hub</span>
-      </Reveal>
-      <Reveal as="p" delay={1} style={{ color: "var(--gray)", maxWidth: 560, marginTop: 12, fontSize: "14.5px" }}>
-        Get your Verified Volunteer badge, then submit or accept tasks, get fast SOP guidance, and look up a fan&apos;s
-        registered seat if they need help finding it.
-      </Reveal>
+    <section id="volunteers" aria-label="Volunteer hub" className="relative">
+      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+        <KineticHeading lines={["The people", "In volt vests"]} className="text-5xl sm:text-6xl lg:text-7xl" />
+        <Reveal>
+          <p className="mt-5 max-w-[52ch] text-[14.5px] leading-relaxed text-muted">
+            Register your volunteer profile, then submit or accept tasks, get
+            fast SOP guidance, and look up a fan&apos;s registered seat when
+            they need help finding it.
+          </p>
+        </Reveal>
 
-      <VolunteerProfilePanel />
-
-      <div className="two-col-grid">
-        <div>
-          <TaskSubmitPanel />
-          <TicketLookupPanel />
-        </div>
-        <div>
-          <TaskBoardPanel />
-          <SopPanel />
-        </div>
+        <Reveal stagger className="mt-12 grid gap-5">
+          <RevealItem>
+            <VolunteerProfilePanel />
+          </RevealItem>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <RevealItem className="grid gap-5">
+              <TaskSubmitPanel />
+              <TicketLookupPanel />
+            </RevealItem>
+            <RevealItem className="grid gap-5">
+              <TaskBoardPanel />
+              <SopPanel />
+            </RevealItem>
+          </div>
+        </Reveal>
       </div>
     </section>
   );

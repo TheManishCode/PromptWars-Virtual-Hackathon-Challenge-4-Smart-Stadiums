@@ -38,13 +38,13 @@ export interface Match {
   live: boolean;
 }
 
+/* Per the security handoff: no government IDs, selfies, or identity-document
+   filenames are ever collected. Verification is organizer-issued. */
 export interface VolunteerProfile {
   name: string;
   id: string;
   languages: string[];
   phone: string;
-  govIdFileName: string;
-  selfieFileName: string;
   status: VolunteerStatus;
   submittedMs: number;
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { Reveal } from "@/components/ui/Reveal";
-import { Tilt } from "@/components/ui/Tilt";
+import { Reveal, RevealItem } from "@/components/ui/Reveal";
+import { TiltCard } from "@/components/ui/TiltCard";
+import { KineticHeading } from "@/components/ui/KineticHeading";
 
-/* Club banner artwork (408×612 PNGs with transparent rounded
-   corners) — each banner is a complete poster, so the card is the
-   image plus a caption, same treatment as the player cards. */
+/* Club banner artwork (408×612 PNGs) — each banner is a complete poster,
+   so the card is the image plus a caption. */
 const TEAMS = [
   { img: "/assets/teams/real-madrid.png", name: "Real Madrid", country: "Spain" },
   { img: "/assets/teams/barcelona.png", name: "FC Barcelona", country: "Spain" },
@@ -18,31 +18,37 @@ const TEAMS = [
   { img: "/assets/teams/arsenal.png", name: "Arsenal", country: "England" },
 ];
 
-const DELAYS = [undefined, 1, 2, 3] as const;
-
 export function TeamsSection() {
   return (
-    <section className="inner teams-wrap" id="teams" aria-label="Top teams">
-      <div className="teams-head">
-        <Reveal as="h2" className="sec-head">
-          Top
-          <br />
-          <span className="tone">Teams</span>
+    <section id="teams" aria-label="Top teams" className="relative">
+      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+        <KineticHeading lines={["Banners of", "The tournament"]} className="text-5xl sm:text-6xl lg:text-7xl" />
+        <Reveal>
+          <p className="mt-5 max-w-[52ch] text-[14.5px] leading-relaxed text-muted">
+            The clubs whose stars carry this tournament. Follow their banners
+            through the group stage and onto Meridian Field.
+          </p>
         </Reveal>
-        <Reveal as="p" className="blurb" delay={1}>
-          The clubs whose stars carry this tournament — follow their banners through the group stage and onto
-          Meridian Field.
-        </Reveal>
-      </div>
 
-      <div className="teams-grid">
-        {TEAMS.map(({ img, name, country }, i) => (
-          <Tilt key={name} className="team-card" delay={DELAYS[i % DELAYS.length]}>
-            <Image className="team-img" src={img} alt={`${name} club banner`} width={408} height={612} />
-            <p className="team-name">{name}</p>
-            <p className="team-country">{country}</p>
-          </Tilt>
-        ))}
+        <Reveal stagger className="mt-12 grid grid-cols-2 gap-5 md:grid-cols-4">
+          {TEAMS.map(({ img, name, country }) => (
+            <RevealItem key={name}>
+              <TiltCard className="group">
+                <Image
+                  src={img}
+                  alt={`${name} club banner`}
+                  width={408}
+                  height={612}
+                  className="h-auto w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+                <p className="display m-0 mt-3 text-lg">{name}</p>
+                <p className="m-0 mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+                  {country}
+                </p>
+              </TiltCard>
+            </RevealItem>
+          ))}
+        </Reveal>
       </div>
     </section>
   );

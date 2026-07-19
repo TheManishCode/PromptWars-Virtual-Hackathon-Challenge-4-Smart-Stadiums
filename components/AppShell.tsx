@@ -4,7 +4,9 @@ import { useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { collectI18nItems } from "@/lib/i18n";
 import { useSimulationTick } from "@/hooks/useSimulationTick";
-import { useHeroParallax } from "@/hooks/useHeroParallax";
+import { WorldCanvas } from "@/components/three/WorldCanvas";
+import { SmoothScroll } from "@/components/ui/SmoothScroll";
+import { ScrollProgress } from "@/components/ui/ScrollProgress";
 import { Ticker } from "@/components/layout/Ticker";
 import { Nav } from "@/components/layout/Nav";
 import { Footer } from "@/components/layout/Footer";
@@ -23,14 +25,13 @@ import { VolunteerSection } from "@/components/volunteer-hub/VolunteerSection";
 import { OpsSection } from "@/components/ops-center/OpsSection";
 
 /* The interactive page shell, mounted client-side only (see app/page.tsx).
-   Section order and the slab wrappers mirror the original document exactly —
-   the slab backgrounds and the gap between them are part of the design. */
+   The fixed WorldCanvas is the site's spine: one procedural stadium the
+   camera travels through as these sections scroll past on top of it. */
 export function AppShell() {
   useSimulationTick();
-  useHeroParallax();
 
-  // High contrast stays classList-driven on <html>, same as the original,
-  // so every `html.hc` rule in the ported stylesheet keeps working.
+  // High contrast stays classList-driven on <html> so every `html.hc`
+  // token swap in globals.css keeps working.
   const highContrast = useStore((s) => s.highContrast);
   useEffect(() => {
     document.documentElement.classList.toggle("hc", highContrast);
@@ -48,18 +49,18 @@ export function AppShell() {
         Skip to content
       </a>
 
-      <Ticker />
+      <WorldCanvas />
+      <SmoothScroll />
+      <ScrollProgress />
+      <div className="grain-layer" aria-hidden="true" />
 
-      <main id="main">
-        <div className="slab hero-slab">
-          <Nav />
+      <div className="relative z-10">
+        <Ticker />
+        <Nav />
+
+        <main id="main">
           <HeroSection />
           <Scoreboard />
-        </div>
-
-        <div className="slab-gap" aria-hidden="true" />
-
-        <div className="slab">
           <StadiumsSection />
           <LivePulseSection />
           <PlayersSection />
@@ -71,10 +72,10 @@ export function AppShell() {
           <FanSection />
           <VolunteerSection />
           <OpsSection />
-        </div>
-      </main>
+        </main>
 
-      <Footer />
+        <Footer />
+      </div>
     </>
   );
 }

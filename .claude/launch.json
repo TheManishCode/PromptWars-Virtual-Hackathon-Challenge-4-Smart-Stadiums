@@ -3,9 +3,9 @@
   "configurations": [
     {
       "name": "stadiumsense",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "http-server", ".", "-p", "8321", "-c-1", "--silent"],
-      "port": 8321
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "-p", "3010"],
+      "port": 3010
     }
   ]
 }
