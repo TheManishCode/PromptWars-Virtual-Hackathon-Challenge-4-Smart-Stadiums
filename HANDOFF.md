@@ -8,23 +8,57 @@ This file maintains a git-like chronological history of changes, discoveries, an
 ## What Needs to Be Built (Pending Work)
 
 ### 1. Database & Schema
-- `004_venues.sql`: Remove two redundant indexes `venues_normalized_name_idx` and `venue_aliases_lookup_idx` (they are covered by composite constraints).
-- Phase 3 Football Data Ingestion: Create migration for football tables (competitions, teams, fixtures, squads).
+- Phase 3 Football Data Ingestion: Create migration for football tables (competitions, teams, fixtures, squads) to store fixture data in PostgreSQL instead of in-memory caches.
 
 ### 2. Backend Logic
-- **Venue Concurrency**: Address the concurrency issue in `venues.ts` `refreshVenue` (it lacks an advisory lock).
-- **Venue Missing ID Bug**: `refreshVenue` calls `persistVenue` which uses an `ON CONFLICT` clause. If `normalizedName` changed from an API response, the conflict clause misses, inserting a new row and abandoning the old ID. This orphans the venue's aliases.
-- **OSM Rate Limiting**: Implement a global rate-limiter queue (e.g., using `p-limit`) for OSM outbound requests in `venueSources.ts` to prevent Nominatim 429 IP bans. Currently, it only waits 400ms on failure which is insufficient for global throughput.
+- **SportMonks Venue Merge**: Wire the new `lib/server/sportmonksVenues.ts` client into the enrichment chain in `venues.ts` → `enrichFromSources()`. Currently the client exists but is not called during enrichment. Add SportMonks as a source alongside OSM + Zyla + Wikidata in `Promise.allSettled`.
+- **Wikidata Rate Limit**: Consider adding the same `osmThrottle` wrapper to Wikidata calls if volume grows (Wikidata is currently chained after OSM so it's naturally serialized, but a direct Wikidata search path would need throttling).
+- **Empty Venue Name Guard**: If `input.venueName` is empty and there's no `venueId`, `resolveVenue` acquires a lock, double-checks, still finds nothing, and calls `enrichFromSources` — which can't do much without a name. Consider returning `null` early for nameless, ID-less inputs.
 
 ### 3. Frontend Integration
-- **Dynamic Content Replacement**: Hook up the frontend to the new dynamic API endpoints. Replace `NewsV2.tsx` and `HistoryV2.tsx` static data with dynamic fetching from `/api/news` and `/api/highlights`.
-- Integrate the `/api/focus` route into the live stadium rendering system so the map automatically focuses on the current or upcoming live fixture.
+- **Focus Route Integration**: Wire the `/api/focus` endpoint into the 3D stadium rendering system and the live map so the camera/focus automatically tracks the current or upcoming live fixture venue.
+- **Venue Detail Page**: Create `/api/venues/[id]` route for individual venue detail views.
+- **Admin Venue Refresh**: Create `POST /api/admin/venues/[id]/refresh` route for ops-lead triggered venue re-enrichment.
+
+### 4. Testing
+- Add integration tests for the new `/api/news`, `/api/highlights`, and `/api/focus` routes.
+- Add unit tests for `newsData.ts` and `highlightVideos.ts` provider fallback logic.
 
 ---
 
 ## Chronological Change Log (History)
 
-### [2026-07-19] Session 1: Audit and Dynamic Content Implementation (Current State)
+### [2026-07-19] Session 2: Backend Fixes + Frontend Dynamic Content (Commit `0d1fe57`)
+**Goal:** Fix all remaining backend bugs from the audit and replace hardcoded frontend content with dynamic API data.
+
+**Backend Fixes:**
+1. **`refreshVenue` Rewrite (`venues.ts`):**
+   - Added advisory lock (`pg_advisory_xact_lock`) to prevent concurrent refresh requests from duplicating external API calls.
+   - Changed from `ON CONFLICT` upsert to direct `UPDATE ... WHERE id = $id` to fix the orphan-ID bug where a changed `normalizedName` caused the conflict clause to miss and insert a new row.
+   - Moved `enrichFromSources()` call OUTSIDE the transaction to avoid holding a DB connection open during slow external I/O.
+2. **OSM Global Rate Limiter (`venueSources.ts`):**
+   - Implemented a promise-chain serializer (`osmThrottle`) that enforces ≤1 Nominatim request per second globally, preventing 429 IP bans under concurrent venue enrichment.
+3. **Migration 005 (`005_venue_schema_cleanup.sql`):**
+   - Removed redundant indexes `venues_normalized_name_idx` and `venue_aliases_lookup_idx` (covered by composite unique constraints).
+
+**Frontend Integration:**
+4. **Content Store Slice (`contentSlice.ts`):**
+   - New Zustand slice holding `newsArticles[]` and `highlightVideos[]` with independent status tracking.
+   - Wired into the unified store in `lib/store/index.ts`.
+5. **Polling Hook (`useLiveFootballData.ts`):**
+   - Added `loadNews()` and `loadHighlights()` to the existing polling hook, sharing the 5-minute cadence with fixtures.
+6. **Dynamic NewsSection (`components/news/NewsSection.tsx`):**
+   - Now consumes articles from Zustand store (populated by `/api/news`). Falls back to original static articles when API data is unavailable.
+   - Shows source attribution, formatted dates, and read-time estimates for dynamic articles.
+7. **Dynamic HistorySection (`components/history/HistorySection.tsx`):**
+   - Now consumes highlight videos from Zustand store (populated by `/api/highlights`). Shows featured video thumbnail + grid of supporting thumbnails.
+   - Falls back to original static text when no videos are available.
+
+**Verification:** TypeScript clean (0 errors), all 75 unit + 92 logic tests pass, `npm run build` succeeds.
+
+---
+
+### [2026-07-19] Session 1: Audit and Dynamic Content Implementation (Commit `0fea587` → Session 1 base)
 **Goal:** Finalize the canonical venue enrichment system and start migrating hardcoded UI data to dynamic API data.
 
 **Key Achievements & Fixes:**
