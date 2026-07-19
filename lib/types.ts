@@ -6,6 +6,7 @@ export type IncidentStatus = "open" | "acknowledged" | "resolved";
 export type AdvisorySeverity = "notice" | "elevated" | "critical";
 export type TaskStatus = "open" | "claimed" | "done";
 export type VolunteerStatus = "pending" | "verified";
+export type RouteMode = "fastest" | "crowd" | "wheelchair" | "safest" | "family";
 
 export interface Incident {
   id: string;

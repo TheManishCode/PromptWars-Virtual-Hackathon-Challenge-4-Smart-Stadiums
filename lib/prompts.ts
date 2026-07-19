@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore — plain-JS module moved verbatim from the original build
 import { STADIUM_KB, SOP_KB } from "./logic.js";
 
 /* Fixed per-route prompt templates, ported verbatim from the original
@@ -11,13 +9,16 @@ export function buildFanSystemPrompt(
   fanZoneName: string,
   occupancySnapshot: Record<string, number>,
   language: string,
-  simpleLanguage: boolean
+  simpleLanguage: boolean,
+  liveContext?: string
 ): string {
   let p = "You are the on-site fan assistant for " + STADIUM_KB.venue + " during FIFA World Cup 2026. ";
   p += "Answer ONLY from the venue facts provided at the end of this prompt. If the facts do not cover the question, say you are not certain and advise the fan to ask staff — never invent details. ";
   p += "The fan is currently near: " + fanZoneName + ". ";
   p += "Current zone occupancy snapshot (percent full): " + JSON.stringify(occupancySnapshot) + ". ";
+  if (liveContext) p += "Live venue status right now: " + liveContext + ". Use it when it is relevant to the question. ";
   p += "If a route or gate you would recommend is at 65% occupancy or higher, proactively suggest a less congested alternative and briefly say why. ";
+  p += "If the fan reports a lost child or being lost or separated from their group, treat it as urgent: point them to the nearest guest services point (per the venue facts), tell them staff will stay with the child and radio dispatch, and keep instructions short and calm. ";
   p += "Respond in " + language + ". ";
   if (simpleLanguage) p += "Use simple language: short sentences and plain everyday words. ";
   p += "Keep responses under about 100 words. ";
@@ -35,6 +36,8 @@ export const TRIAGE_SYSTEM =
   "Respond with STRICT JSON only — no markdown, no code fences, no commentary. Use exactly this shape: " +
   '{"severity":"low|medium|high|critical","category":"safety|operations|medical|general","recommended_action":"...","summary":"...","rationale":"..."}. ' +
   "Set severity by risk to life and safety first, then operational impact. recommended_action is one concrete instruction for staff. " +
+  "When one of the venue's standard operating procedures applies (lost child, medical, severe weather, evacuation), the recommended_action MUST follow it rather than improvising. SOPs (JSON): " +
+  JSON.stringify(SOP_KB) + " " +
   "summary is one short sentence. rationale explains the classification in one sentence.";
 
 export const BRIEFING_SYSTEM =

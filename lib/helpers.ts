@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore — plain-JS module moved verbatim from the original build
 import { ZONES } from "./logic.js";
 
 export interface Zone {

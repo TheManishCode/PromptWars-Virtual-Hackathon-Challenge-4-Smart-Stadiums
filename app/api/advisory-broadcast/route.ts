@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { callClaude } from "@/lib/claude";
+import { callAi } from "@/lib/aiProvider";
 import { ADV_SYSTEM } from "@/lib/prompts";
 import { parseStrictJSON } from "@/lib/parse";
-import { allowRequest, clientIp } from "@/lib/rateLimit";
-import { badRequest, rateLimited, aiUnavailable, LANGUAGES } from "@/lib/apiShared";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore — plain-JS module moved verbatim from the original build
+import { enforceRateLimit } from "@/lib/rateLimit";
+import { AI_MIN_INTERVAL_MS } from "@/lib/constants";
+import { badRequest, aiUnavailable, isAllowedOrigin, forbidden, unauthorized, LANGUAGES } from "@/lib/apiShared";
+import { authorizeStaff } from "@/lib/server/auth";
 import { sanitizeUserText } from "@/lib/logic.js";
 
 const bodySchema = z.object({
@@ -13,15 +13,18 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isAllowedOrigin(request)) return forbidden();
+  if (!(await authorizeStaff(request))) return unauthorized();
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return badRequest("Invalid request");
-  if (!allowRequest("advisory-broadcast", clientIp(request), 3000)) return rateLimited();
+  const limit = await enforceRateLimit("advisory-broadcast", request, AI_MIN_INTERVAL_MS["advisory-broadcast"]);
+  if (limit) return limit;
 
   const text = sanitizeUserText(parsed.data.text, 300);
   if (!text) return badRequest("Empty advisory");
 
   try {
-    const obj = parseStrictJSON(await callClaude(ADV_SYSTEM, text)) as Record<string, unknown>;
+    const obj = parseStrictJSON(await callAi(ADV_SYSTEM, text)) as Record<string, unknown>;
     const translations: Record<string, string> = {};
     for (const lang of LANGUAGES) {
       const value = obj[lang];

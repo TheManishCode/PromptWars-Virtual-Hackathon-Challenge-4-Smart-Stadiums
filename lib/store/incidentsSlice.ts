@@ -1,7 +1,5 @@
 import type { StateCreator } from "zustand";
 import type { Advisory, Incident, IncidentStatus } from "../types";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore — plain-JS module moved verbatim from the original build
 import { detectCluster } from "../logic.js";
 
 const SEV_RANK: Record<string, number> = { unknown: 0, low: 1, medium: 2, high: 3, critical: 4 };

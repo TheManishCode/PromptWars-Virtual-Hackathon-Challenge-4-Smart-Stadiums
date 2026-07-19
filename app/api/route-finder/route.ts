@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { callClaude } from "@/lib/claude";
+import { callAi } from "@/lib/aiProvider";
 import { ROUTE_SYSTEM } from "@/lib/prompts";
-import { allowRequest, clientIp } from "@/lib/rateLimit";
-import { badRequest, rateLimited, aiUnavailable, zoneIdSchema, occupancyByIdSchema } from "@/lib/apiShared";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore — plain-JS module moved verbatim from the original build
-import { findRoute, nodeLabel, ROUTE_MODES } from "@/lib/logic.js";
+import { enforceRateLimit } from "@/lib/rateLimit";
+import { AI_MIN_INTERVAL_MS } from "@/lib/constants";
+import { badRequest, isAllowedOrigin, forbidden, zoneIdSchema, occupancyByIdSchema } from "@/lib/apiShared";
+import { describeRoute, findRoute, nodeLabel, ROUTE_MODES } from "@/lib/logic.js";
+import { loadCurrentOccupancy, occupancyUnavailable } from "@/lib/server/occupancy";
+import { databaseUnavailable } from "@/lib/server/db";
 
 /* The route itself is recomputed server-side from the validated inputs with
    the same pure findRoute() the client used — the AI only ever phrases a
@@ -27,11 +28,20 @@ interface RouteStep {
 }
 
 export async function POST(request: Request) {
+  if (!isAllowedOrigin(request)) return forbidden();
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return badRequest("Invalid request");
-  if (!allowRequest("route-finder", clientIp(request), 2500)) return rateLimited();
+  const limit = await enforceRateLimit("route-finder", request, AI_MIN_INTERVAL_MS["route-finder"]);
+  if (limit) return limit;
 
-  const { from, to, mode, occupancy } = parsed.data;
+  const { from, to, mode } = parsed.data;
+  let occupancy: Record<string, number>;
+  try {
+    occupancy = await loadCurrentOccupancy();
+  } catch (error) {
+    return occupancyUnavailable(error) ?? databaseUnavailable(error)
+      ?? Response.json({ error: "Unable to load occupancy" }, { status: 500 });
+  }
   const result = findRoute(from, to, mode, occupancy);
   if (!result.reachable) return badRequest("No route found");
 
@@ -50,9 +60,9 @@ export async function POST(request: Request) {
   };
 
   try {
-    const explanation = await callClaude(ROUTE_SYSTEM, JSON.stringify(payload));
-    return Response.json({ explanation });
+    const explanation = await callAi(ROUTE_SYSTEM, JSON.stringify(payload));
+    return Response.json({ explanation, generatedBy: "ai" });
   } catch {
-    return aiUnavailable();
+    return Response.json({ explanation: describeRoute(result).join("\n"), generatedBy: "deterministic-fallback" });
   }
 }

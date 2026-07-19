@@ -7,22 +7,37 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:logic": "node lib/logic.test.js"
+    "test:logic": "node lib/logic.test.js",
+    "test:unit": "tsx --test lib/*.test.ts",
+    "test:integration": "tsx --test tests/backend.integration.ts",
+    "test:e2e": "node scripts/verify.e2e.mjs",
+    "test": "npm run test:logic && npm run test:unit",
+    "typecheck:backend": "tsc -p tsconfig.backend.json --noEmit",
+    "lint:backend": "eslint app/api lib/server lib/apiShared.ts lib/rateLimit.ts scripts tests",
+    "quality:backend": "npm run config:check && npm run typecheck:backend && npm run lint:backend && npm test && npm run test:integration",
+    "config:check": "node scripts/check-production-config.mjs",
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.111.0",
+    "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
+    "animejs": "^4.5.0",
+    "leaflet": "^1.9.4",
     "lenis": "^1.3.25",
     "motion": "^12.42.2",
     "next": "16.2.10",
+    "postgres": "^3.4.9",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "react-leaflet": "^5.0.0",
     "three": "^0.185.1",
     "zod": "^4.4.3",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/leaflet": "^1.9.21",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -31,6 +46,10 @@
     "eslint-config-next": "16.2.10",
     "puppeteer-core": "^25.3.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.1",
     "typescript": "^5"
+  },
+  "overrides": {
+    "postcss": "^8.5.10"
   }
 }

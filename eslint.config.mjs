@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     // run with Node directly (node lib/logic.test.js) — not lint targets.
     "lib/logic.js",
     "lib/logic.test.js",
+    // Tooling config and any stray worktree build output, not app source.
+    ".claude/**",
   ]),
 ]);
 

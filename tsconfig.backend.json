@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "include": [
+    "app/api/**/*.ts",
+    "lib/server/**/*.ts",
+    "lib/apiShared.ts",
+    "lib/rateLimit.ts",
+    "lib/aiProvider.ts",
+    "lib/parse.ts",
+    "lib/footballData.ts",
+    "lib/apifyVenues.ts",
+    "lib/helpers.ts",
+    "lib/constants.ts",
+    "lib/prompts.ts",
+    "lib/logic.d.ts",
+    "tests/**/*.ts"
+  ],
+  "exclude": ["node_modules", "components", "hooks", "lib/store"]
+}

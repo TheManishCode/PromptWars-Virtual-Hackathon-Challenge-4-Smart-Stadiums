@@ -1,12 +1,15 @@
 import { z } from "zod";
-import { callClaude } from "@/lib/claude";
+import { callAi } from "@/lib/aiProvider";
 import { BRIEFING_SYSTEM } from "@/lib/prompts";
-import { allowRequest, clientIp } from "@/lib/rateLimit";
-import { badRequest, rateLimited, aiUnavailable, occupancyByIdSchema } from "@/lib/apiShared";
-import { occupancySnapshot } from "@/lib/helpers";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore — plain-JS module moved verbatim from the original build
+import { enforceRateLimit } from "@/lib/rateLimit";
+import { AI_MIN_INTERVAL_MS } from "@/lib/constants";
+import { badRequest, isAllowedOrigin, forbidden, unauthorized, occupancyByIdSchema } from "@/lib/apiShared";
+import { authorizeStaff } from "@/lib/server/auth";
+import { occupancySnapshot, zoneName } from "@/lib/helpers";
 import { sanitizeUserText } from "@/lib/logic.js";
+import { loadCurrentOccupancy, occupancyUnavailable } from "@/lib/server/occupancy";
+import { databaseUnavailable } from "@/lib/server/db";
+import { loadRecentIncidents } from "@/lib/server/incidents";
 
 const bodySchema = z.object({
   occupancy: occupancyByIdSchema,
@@ -23,11 +26,22 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isAllowedOrigin(request)) return forbidden();
+  if (!(await authorizeStaff(request))) return unauthorized();
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return badRequest("Invalid request");
-  if (!allowRequest("shift-briefing", clientIp(request), 5000)) return rateLimited();
+  const limit = await enforceRateLimit("shift-briefing", request, AI_MIN_INTERVAL_MS["shift-briefing"]);
+  if (limit) return limit;
 
-  const { occupancy, recentIncidents } = parsed.data;
+  const recentIncidents = await loadRecentIncidents().catch(() => null);
+  if (!recentIncidents) return Response.json({ error: "Unable to load incidents" }, { status: 503 });
+  let occupancy: Record<string, number>;
+  try {
+    occupancy = await loadCurrentOccupancy();
+  } catch (error) {
+    return occupancyUnavailable(error) ?? databaseUnavailable(error)
+      ?? Response.json({ error: "Unable to load occupancy" }, { status: 500 });
+  }
   const recent = recentIncidents.map((i) => ({
     zone: sanitizeUserText(i.zone, 60),
     severity: sanitizeUserText(i.severity, 20),
@@ -41,9 +55,14 @@ export async function POST(request: Request) {
     (recent.length === 0 ? " (no incidents reported this shift)" : "");
 
   try {
-    const briefing = await callClaude(BRIEFING_SYSTEM, userText);
-    return Response.json({ briefing });
+    const briefing = await callAi(BRIEFING_SYSTEM, userText);
+    return Response.json({ briefing, generatedBy: "ai" });
   } catch {
-    return aiUnavailable();
+    const busiest = Object.entries(occupancy).sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([zone, percent]) => `${zoneName(zone)} ${Math.round(percent)}%`).join(", ");
+    const incidentLines = recent.length
+      ? recent.map((incident) => `${incident.severity.toUpperCase()} ${zoneName(incident.zone)}: ${incident.summary}`).join("; ")
+      : "No open incidents.";
+    return Response.json({ briefing: `Busiest zones: ${busiest}. ${incidentLines}`, generatedBy: "deterministic-fallback" });
   }
 }
