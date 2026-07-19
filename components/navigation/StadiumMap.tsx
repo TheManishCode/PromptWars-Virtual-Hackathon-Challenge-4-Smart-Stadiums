@@ -115,9 +115,19 @@ export function StadiumMap() {
       map.addSource("active-route", { type: "geojson", data: emptyLine() });
       map.addLayer({ id: "active-route-halo", type: "line", source: "active-route", paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": 0.85 } });
       map.addLayer({ id: "active-route", type: "line", source: "active-route", paint: { "line-color": "#2375e1", "line-width": 5 } });
+      map.resize();
     });
     map.on("click", (event) => { setStart({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }); setStatus("Start point set from the map."); });
-    return () => { map.remove(); mapRef.current = null; };
+    // The map is created as soon as `context` resolves, but the grid cell it
+    // lives in keeps growing afterwards (the 3D scene, fonts and the taller
+    // control column all settle later). MapLibre caches the container size at
+    // init and won't repaint into new space on its own, so without this the
+    // canvas stays stuck at its initial (short) height and most of the panel
+    // renders black. Re-sizing on every container resize keeps it filled.
+    const container = containerRef.current;
+    const resizeObserver = new ResizeObserver(() => map.resize());
+    resizeObserver.observe(container);
+    return () => { resizeObserver.disconnect(); map.remove(); mapRef.current = null; };
   }, [context]);
 
   const useLocation = useCallback(() => {
@@ -145,8 +155,13 @@ export function StadiumMap() {
 
   return (
     <div className="console overflow-hidden" id="route-panel">
-      <div className="grid min-h-[650px] lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="relative min-h-[430px] bg-surface-2"><div ref={containerRef} className="absolute inset-0" aria-label="Interactive stadium and surrounding walking map" />{!context && <div className="absolute inset-0 grid place-items-center p-8 text-center text-muted">{status}</div>}<span className="absolute bottom-3 left-3 z-10 rounded bg-white/95 px-2 py-1 font-mono text-[10px] text-black">500 m venue approach zone</span></div>
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px]">
+        {/* The map div carries its OWN definite height (h-[440px]/lg:h-[620px])
+            rather than inheriting it via `absolute inset-0` from the grid cell.
+            The grid stretch left the cell at 0px height at MapLibre init time,
+            so the canvas got stuck short and the panel rendered black. A
+            self-contained height means MapLibre reads a real size immediately. */}
+        <div className="relative bg-surface-2"><div ref={containerRef} className="h-[440px] w-full lg:h-[620px]" aria-label="Interactive stadium and surrounding walking map" />{!context && <div className="absolute inset-0 grid place-items-center p-8 text-center text-muted">{status}</div>}<span className="absolute bottom-3 left-3 z-10 rounded bg-white/95 px-2 py-1 font-mono text-[10px] text-black">500 m venue approach zone</span></div>
         <aside className="flex flex-col border-t border-line bg-surface p-5 lg:border-l lg:border-t-0">
           <span className="agent-tag self-start">Verified wayfinding</span><h3 className="display mt-3 text-3xl">{context?.venue.canonicalName ?? "Venue map"}</h3>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">Real OSM streets are routed by Valhalla. Indoor lines are shown only when the organizer publishes a surveyed venue graph.</p>

@@ -7,7 +7,7 @@ import { postAi } from "@/hooks/useAiCall";
 import { ZONE_LIST } from "@/lib/helpers";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
-import { sanitizeUserText, answerFromKBFallback, STADIUM_KB, LANG_CODES, isValidZoneId } from "@/lib/logic.js";
+import { sanitizeUserText, answerFromKBFallback, STADIUM_KB, LANG_CODES, isValidZoneId, isDistressSignal } from "@/lib/logic.js";
 
 const WELCOME_I18N: Record<string, string> = {
   English: "Welcome to Meridian Field. Ask me about routes, gates, transport, water stations, or accessibility — in any of the seven languages above.",
@@ -33,10 +33,9 @@ const SEV_STYLES: Record<string, string> = {
   critical: "border-z-critical/60 text-z-critical",
 };
 
-/* A distress signal deserves reassurance before any network round trip,
-   not after — this is local and instant, never gated on the AI call. */
-const DISTRESS_PATTERN =
-  /dizzy|can'?t breathe|chest pain|unconscious|passed out|bleeding|choking|seizure|allergic reaction|heart attack|collapsed/i;
+/* A distress signal deserves reassurance before any network round trip, not
+   after — shown synchronously via isDistressSignal (lib/logic.js), never
+   gated on the AI call. */
 const DISTRESS_REASSURANCE =
   "Help is close. If this is an emergency, flag the nearest steward or staff member right now — don't wait for a reply here. I'm looking up guidance too.";
 
@@ -114,7 +113,7 @@ export function FanChatPanel() {
     if (!text || busy) return;
     if (!allowCall("fan-chat", 2500)) return;
     setBusy(true);
-    const distress = DISTRESS_PATTERN.test(text);
+    const distress = isDistressSignal(text);
     setMessages((m) => [
       ...m,
       { role: "user", text },

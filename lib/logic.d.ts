@@ -56,6 +56,8 @@ export function detectCluster(
 ): boolean;
 
 export function answerFromKBFallback(query: string, kb: StadiumKB, language: string): string;
+export function answerSopFromKB(query: string, sop: Record<string, string>): string | null;
+export function isDistressSignal(text: string): boolean;
 
 export function estimateConcessionWaitMinutes(percent: number): number;
 export function predictTransportRisk(
