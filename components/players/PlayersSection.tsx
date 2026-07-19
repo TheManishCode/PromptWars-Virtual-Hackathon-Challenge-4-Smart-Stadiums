@@ -48,7 +48,7 @@ export function PlayersSection() {
 
   return (
     <section id="players" aria-label="Iconic players" className="relative overflow-hidden">
-      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+      <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
           <KineticHeading lines={["The ones", "They came for"]} className="text-5xl sm:text-6xl lg:text-7xl" />
           <Reveal className="flex gap-2">
@@ -66,7 +66,7 @@ export function PlayersSection() {
         ref={trackRef}
         tabIndex={0}
         aria-label="Player cards, scroll horizontally"
-        className="flex snap-x snap-mandatory gap-6 overflow-x-auto px-[max(1rem,calc((100vw-1400px)/2+1rem))] pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory gap-6 overflow-x-auto px-[max(1rem,calc((100vw-1800px)/2+1rem))] pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {PLAYERS.map(({ img, name, sub }, i) => (
           <figure

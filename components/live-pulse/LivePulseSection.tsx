@@ -32,7 +32,7 @@ export function LivePulseSection() {
 
   return (
     <section id="pulse" aria-label="Live stadium pulse" className="relative">
-      <div className="mx-auto flex min-h-[100dvh] max-w-[1400px] flex-col justify-center px-4 py-24 sm:px-6">
+      <div className="mx-auto flex min-h-[100dvh] max-w-[1800px] flex-col justify-center px-4 py-24 sm:px-6">
         <div className="grid gap-10 lg:grid-cols-2">
           {/* Left column stays visually open — the 3D bowl below is the diagram. */}
           <div>

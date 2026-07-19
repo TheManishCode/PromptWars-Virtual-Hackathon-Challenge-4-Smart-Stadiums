@@ -12,7 +12,6 @@ import {
   type FixtureVenueInput,
   type OsmVenue,
   type ZylaVenue,
-  type WikidataVenue,
   type FocusFixture,
 } from "./venueMatch";
 

@@ -44,7 +44,7 @@ export function TicketsSection() {
 
   return (
     <section id="tickets" aria-label="Tickets" className="relative">
-      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+      <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
         <KineticHeading lines={["Your seat,", "Covered"]} className="text-5xl sm:text-6xl lg:text-7xl" />
 
         <div className="mt-12 grid gap-5 lg:grid-cols-[1fr_1.4fr]">

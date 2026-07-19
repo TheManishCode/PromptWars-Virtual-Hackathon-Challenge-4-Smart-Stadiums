@@ -63,7 +63,7 @@ export function GroupsSection() {
 
   return (
     <section id="groups" aria-label="Group and knockout" className="relative">
-      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+      <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
         <KineticHeading lines={["Group stage,", "Settled live"]} className="text-5xl sm:text-6xl lg:text-7xl" />
 
         <Reveal stagger className="mt-12 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">

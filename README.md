@@ -1,97 +1,160 @@
-# StadiumSense AI
+# StadiumSense
 
-A GenAI-enabled smart stadium operations system for FIFA World Cup 2026 — one Claude-powered reasoning layer serving a multilingual fan companion and a live ops command center over shared state.
+A smart‑stadium operations platform for the FIFA World Cup 2026. One AI reasoning
+layer serves two audiences over shared, live venue state:
 
-## The problem
+- **Fans** get a multilingual companion — chat, an interactive stadium map with real
+  indoor + outdoor walking routes, live match data, accessibility‑aware guidance, and
+  crowd advisories in their own language.
+- **Operations** get a command center — AI incident triage with cluster escalation,
+  live occupancy, shift briefings, a volunteer task board, and one‑click multilingual
+  crowd advisories.
 
-Mega-event stadiums concentrate tens of thousands of people from dozens of countries into a single venue for a few hours, and the 2026 World Cup does this across an unprecedented three-country footprint. Fans who don't speak the local language get lost, miss accessible entrances, and queue at the wrong gates — not because the information doesn't exist, but because it isn't reachable in their language, at their location, at the moment they need it.
+The front end is a 3D, scroll‑driven experience (react‑three‑fiber). The back end is a
+real PostgreSQL application: authentication, incidents, advisories, tasks, ticket
+registrations, venue data, and media are all server‑owned and durable — the browser
+never pretends to be the source of truth.
 
-On the operations side, crowd bottlenecks at gates and concourses build gradually and are usually noticed by staff only after they've become a problem. Occupancy data, transport schedules, and incident reports typically live in disconnected systems, so nobody sees the pattern of "three separate complaints from the same concourse in ten minutes" until it's an emergency.
-
-The people meant to bridge this gap — thousands of tournament volunteers — are enthusiastic but undertrained. In a live situation they need fast, authoritative triage ("what do I do right now about a lost child?"), not a 200-page manual. And the ops leads handing over between shifts need a synthesis of what happened, not a raw log.
-
-StadiumSense AI serves all four personas: **fans** get multilingual, accessible, congestion-aware guidance; **volunteers** get an SOP assistant that answers only from approved procedures; **venue staff** get AI incident triage with automatic cluster escalation; and **organizers/ops leads** get live occupancy, shift briefings, and one-click multilingual crowd advisories.
-
-## Why GenAI, specifically
-
-- **Fan chat** — a data lookup can return the shuttle timetable, but it can't answer "my dad uses a wheelchair and we're at Gate D, what do we do?" in Hindi, cross-reference live congestion, and proactively reroute around a gate at 65%+ occupancy. The model reasons over the venue knowledge base *plus* a live occupancy snapshot and responds in the fan's language, at the fan's reading level.
-- **Incident triage** — incident reports arrive as messy free text ("guy passed out near the beer stand??"). Classifying severity, category, and a concrete recommended action from unstructured language is exactly what an LLM does that keyword rules can't do reliably — which is why the keyword classifier here is deliberately the *fallback*, not the primary.
-- **Shift briefing** — turning a JSON occupancy snapshot and five recent incidents into a 4–6 sentence prioritized handover is synthesis, not retrieval. A template would either drown the reader in everything or hide the one thing that matters.
-- **Advisory translation** — broadcasting "Gate C is congested, use Gate B" to fans in seven languages in one API call, with natural phrasing rather than word-for-word machine output, makes multilingual crowd communication a single button press for ops.
-
-## System design
-
-Two surfaces, one system, organized around a named-agent architecture — every panel on the page is labelled with the agent responsible for it, so the ten-capability story reads clearly instead of being an undifferentiated pile of features:
-
-- **Fan Companion** — Fan Concierge Agent (multilingual chat, voice input/output), Navigation Agent (A* route finder), Accessibility Agent (accessible gate/seating status and a one-tap wheelchair-route shortcut), Vendor Intelligence Agent (per-zone concession wait estimate, sharing `estimateConcessionWaitMinutes()`'s thresholds with the rest of the page).
-- **Ops Command Center** — Security & Medical Agent (incident intake with AI triage and cluster escalation), Operations Intelligence Agent (shift briefing), Transportation Agent (shuttle-vs-occupancy congestion risk via `predictTransportRisk()`), Crowd Intelligence Agent (the Live Pulse bowl and crowd advisory broadcast), Emergency Coordinator (a deterministic evacuation-routing draft via `draftEvacuationPlan()`, requiring explicit "Mark reviewed by supervisor" sign-off — it never broadcasts), Volunteer Assistant (SOP chat, task board, volunteer directory).
-
-Incidents now carry a status (`open → acknowledged → resolved`), set only by a human clicking the corresponding button in the feed — mirroring the task board's accept/done pattern — and the ticker's open-incident count reflects that status rather than a raw incident count.
-
-Both surfaces read and write **one shared in-page state**: the simulated occupancy feed drives the ops grid, the ticker, *and* the fan chat's system prompt (the model is told the current occupancy of every zone and instructed to reroute around anything at 65%+). Advisories drafted in ops are translated once into seven languages and appear instantly in the fan panel's banner, matched to the fan's self-reported zone and rendered in the fan's selected language. Incident submissions update the ticker's open-incident count and feed the shift briefing. This is deliberately not two apps with the same logo — occupancy influences fan answers, and ops decisions reach fans without a page reload.
-
-All AI calls go through a single `callClaude()` entry point (model `claude-sonnet-4-6`, `max_tokens: 1000`, 8.5-second `AbortController` timeout), and every AI feature has a non-AI degradation path.
-
-## What makes this more than a wayfinding chatbot
-
-- **Cross-surface state** — ops advisories appear to fans in their language instantly, and live congestion changes what the fan chat recommends. Chosen because the core failure of stadium ops is disconnected systems; connecting them is the product.
-- **Cluster detection** — a pure function flags 2+ incidents in the same zone within 10 minutes and escalates the new incident's severity, action, and rationale. Chosen because individual reports look minor; the pattern is the emergency.
-- **Explainability** — every triaged incident carries a visible "Why: …" rationale line, whether it came from the model or the fallback rules. Chosen because staff won't act on a black-box severity label.
-- **Offline fallbacks everywhere** — fan chat falls back to a keyword-routed knowledge-base answer, triage falls back to keyword classification, advisories fall back to English-for-all-languages, and the SOP assistant fails loudly with "radio dispatch." Chosen because match-day networks fail and a safety tool that goes blank is worse than none.
-- **SOP assistant** — answers only from approved standard operating procedures and says so when a situation isn't covered. Chosen because volunteers need triage speed with zero tolerance for invented protocol.
-- **Voice** — speech-to-text input and per-language text-to-speech output. Chosen because fans navigating a crowd with luggage, kids, or low vision often can't type.
-- **Route finder** — an A* search over a weighted graph of the venue (gates, concourses, sections, with parallel stairs/lift edges) picks a path under one of five priorities: fastest, least crowded, wheelchair-accessible, safest, or family-friendly. Live occupancy feeds edge cost every simulation tick, so a displayed route's steps and total time update as crowding changes, and the AI is used only to explain the already-computed route in plain language — never to compute it — with a deterministic offline fallback when the AI is unreachable. Chosen because "ask the chatbot for directions" doesn't scale past a handful of canned answers; a real venue needs pathfinding, and GenAI belongs in the explanation layer, not the routing layer.
+---
 
 ## Tech stack
 
-**Next.js (App Router) + TypeScript + Tailwind CSS**. The original hand-written single-file build (`stadiumsense.html`) has been fully retired — the Next.js app is the only implementation.
-
-- **UI** — React components under `components/`, styled by the original stylesheet ported into `app/globals.css` with the design tokens exposed through Tailwind. Fonts are self-hosted via `next/font`.
-- **State** — one Zustand store (`lib/store/`) in five slices (simulation, incidents, preferences, volunteer, tickets); the 6-second crowd/match simulation tick drives the ticker, the bowl, the vendor waits, the transport watch and the fan chat's prompt context, exactly as before.
-- **Motion** — plain DOM/CSS throughout: IntersectionObserver scroll reveals, pointer-tilt cards (`perspective(700px)`, ±9°), scroll-synced hero parallax, and the SVG Live Pulse bowl — every effect disabled under `prefers-reduced-motion`, exactly as in the original.
-- **GenAI layer** — the Claude API (`claude-sonnet-4-6`) called **server-side only**, from eight Next.js API routes (`app/api/*`) through a single `callClaude()` entry point (`lib/claude.ts`) holding `ANTHROPIC_API_KEY` in `.env.local`. Each route re-validates its inputs with zod plus the same allowlist/sanitization functions the client uses, recomputes deterministic results (routes, evacuation plans) server-side, and rate-limits per IP. Every AI feature keeps its non-AI degradation path in the client.
-- **Business logic** — `lib/logic.js` and `lib/logic.test.js` moved **verbatim** from the original build (zero content rewrite); the pure functions are imported by both client components and API routes, and the test suite still runs with Node alone.
-
-## Judging criteria
-
-| Criterion | How this build satisfies it |
+| Layer | Choice |
 |---|---|
-| Problem alignment | All four personas served: fan chat (multilingual, accessible, congestion-aware), volunteer SOP assistant, staff incident triage with cluster escalation, organizer briefings and advisory broadcast — over one shared live state. |
-| Code quality | Pure logic isolated in `lib/logic.js`, imported by both client components and API routes; single `callClaude()` entry point; typed components and store slices; no placeholders. |
-| Security | `ANTHROPIC_API_KEY` lives server-side only (`.env.local`, read by the API routes — never shipped to the browser); clients send only small dynamic values (message text, zone id, language), never prompt shape; every route re-validates with zod + `isValidZoneId()` allowlists and `sanitizeUserText()` on every free-text input; per-action client rate limits plus per-IP server rate limits; request timeouts on every call; all user/model text rendered as React text (no `dangerouslySetInnerHTML`). |
-| Efficiency | Knowledge bases defined once as constants; crowd simulation on a fixed 6-second `setInterval`; zone cards, ticker, and chat messages updated element-by-element rather than re-rendering sections. |
-| Testing | 92 zero-dependency tests in `logic.test.js` (`node:assert/strict` only) — every pure function has multiple cases including boundary values, empty inputs, wrong types, and empty arrays, with per-test PASS/FAIL output, a summary count line, and a non-zero exit code on failure. |
-| Accessibility | Skip link, `tablist`/`tab`/`tabpanel` with arrow-key navigation, labelled inputs (`.sr-only` where visually redundant), `aria-live` chat and feeds, visible `:focus-visible` outlines, high-contrast mode, simple-language mode, `prefers-reduced-motion` support (ticker stops scrolling but keeps updating), voice input, and text-to-speech. |
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Styling | Tailwind CSS, self‑hosted fonts (`next/font`) |
+| 3D / motion | three.js + react‑three‑fiber, Framer Motion, lenis |
+| Map | MapLibre GL + OpenFreeMap tiles (no key) |
+| Client state | Zustand (caches server responses for rendering only) |
+| Database | PostgreSQL via `postgres.js` |
+| AI | Provider chain (NVIDIA → Gemini → Claude), **server‑side only** |
+| Container | Multi‑stage Docker on `node:22-alpine` |
 
-## Running it
+## Key capabilities
 
-**The app:**
+- **Fan chat** — reasons over the venue knowledge base plus a live occupancy snapshot,
+  answers in the fan's language and reading level, and reroutes around congested gates.
+- **Stadium map & routing** — real pathfinding, not straight lines: indoor routing runs
+  Dijkstra over a surveyed venue graph (`venue_nodes`/`venue_edges`) with wheelchair and
+  least‑crowded modes; outdoor legs use a Valhalla pedestrian router. Falls back to an
+  explicit "unavailable" state rather than inventing a path.
+- **Incident triage** — classifies messy free‑text reports into severity/category/action,
+  persists atomically, and escalates when it detects a cluster (2+ incidents in one zone
+  within 10 minutes). Keyword rules are the fallback, not the primary path.
+- **Shift briefing & advisories** — synthesizes the persisted incident feed into a
+  handover; advisories are drafted, reviewed, then broadcast to fans in seven languages.
+- **Live data** — match scores/standings (football‑data.org), fixtures (Sportmonks),
+  news (GNews/Guardian), highlights (YouTube), and venue enrichment from OpenStreetMap /
+  Wikidata / Zyla, cached in Postgres and enriched once per venue.
+- **DB‑managed media** — images are swappable by editing a `media_assets` row; the URL is
+  cache‑busted by the row's `updated_at`, so replacing a link never serves a stale image.
+- **Full i18n + accessibility** — whole‑page translation, a plain‑language mode, high
+  contrast, keyboard navigation, `aria-live` regions, and `prefers-reduced-motion` support.
+
+## Security model (important)
+
+- **Verification is organizer‑issued, single‑use invitations** — no government IDs,
+  selfies, or biometrics are ever collected. Redeeming an invitation sets an HttpOnly,
+  SameSite=Strict session cookie; JavaScript never reads or stores the credential.
+- **Roles** — `volunteer`, `supervisor`, `ops_lead`. Staff APIs require a staff session;
+  advisory publishing requires an ops lead.
+- **All secrets are server‑side only** — AI keys, `OPS_ACCESS_KEY`, `MAINTENANCE_SECRET`,
+  `OCCUPANCY_INGEST_SECRET`, and routing keys never reach the browser.
+- Every route re‑validates input with zod + allowlists, rate‑limits per IP, and renders
+  all user/model text as React text (no `dangerouslySetInnerHTML`).
+
+## Project structure
 
 ```
+app/            Next.js routes — pages + app/api/* (REST endpoints)
+components/     React UI (3D shell, sections, nav, map, panels)
+hooks/          Client data hooks
+lib/            Shared logic; lib/server/* is server-only (db, auth, venues, navigation)
+db/migrations/  Numbered, idempotent SQL migrations
+scripts/        migrate.mjs, config check, e2e verify
+assets/         Source images served at runtime by /api/media/[assetKey]
+public/         Static public assets
+```
+
+---
+
+## Running locally
+
+```bash
 npm install
-cp .env.local.example .env.local   # add your ANTHROPIC_API_KEY
-npm run dev                        # http://localhost:3000
+cp .env.local.example .env.local     # fill in the keys you have
+npm run dev                          # http://localhost:3000
 ```
 
-Without an API key every AI feature degrades gracefully to its offline fallback, so the app remains fully usable. `npm run build && npm start` for a production build.
+The app degrades gracefully: without AI keys, AI features fall back to deterministic
+logic; without a database, persistent features return a clear 503 instead of faking
+durability.
 
-**The tests:**
+### With a database (full functionality)
 
+```bash
+# 1. Provision PostgreSQL and set DATABASE_URL in .env.local
+#    (DATABASE_SSL=disable only for a trusted local DB)
+# 2. Apply schema
+npm run db:migrate
 ```
-npm run test:logic
+
+### Bootstrap the first operator
+
+`OPS_ACCESS_KEY` exists only to mint the first ops‑lead invitation via
+`POST /api/ops/invitations`. It is not accepted by normal staff APIs and must never be
+placed in client code. After the first ops lead exists, all further invitations are
+issued through the authenticated staff flow.
+
+## Configuration
+
+Copy `.env.local.example` — it documents every variable. The essentials:
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection (required for persistence) |
+| `NVIDIA_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | AI provider chain (any subset) |
+| `OPS_ACCESS_KEY` | One‑time bootstrap for the first ops‑lead invitation |
+| `PUBLIC_APP_ORIGIN` | Canonical origin; browser mutations from other origins are rejected |
+| `RATE_LIMIT_IP_SALT` | Random salt for rate‑limit identity |
+| `OCCUPANCY_INGEST_SECRET` | Header secret for the trusted telemetry gateway (`POST /api/occupancy`) |
+| `MAINTENANCE_SECRET` | Header secret for the scheduled cleanup job |
+
+Live‑data and enrichment keys (football, news, highlights, Zyla, OpenRouteService) are all
+optional — missing ones simply disable that source. See the example file for the full list
+and tuning knobs.
+
+## Production / hosting
+
+```bash
+docker build -t stadiumsense .
+docker run -p 3000:3000 --env-file .env.local stadiumsense
 ```
 
-Expected output: one `PASS` line per test and a final `92 passed, 0 failed, 92 total`, exiting `0` on success and `1` on any failure. (`lib/logic.test.js` is the original zero-dependency suite, unchanged.)
+The image copies `assets/`, `db/`, and `scripts/` into the runtime so image serving and
+`npm run db:migrate` work inside the container. Operator responsibilities in production:
 
-## Honest limitations & next steps
+1. Run `npm run db:migrate` once per database environment.
+2. Point real crowd telemetry at `POST /api/occupancy` using `OCCUPANCY_INGEST_SECRET`;
+   a 503 from occupancy means the UI shows an explicit "stale/unavailable" state.
+3. Schedule `POST /api/ops/maintenance` (with `MAINTENANCE_SECRET`) to purge expired
+   sessions, invitations, ticket registrations, and rate‑limit rows.
+4. Because the rate limiter and some caches are in‑memory, use a shared store (e.g. Redis)
+   if you scale beyond one instance.
 
-Being plain about what this is: the occupancy data is a simulated random walk, not sensor input; **Meridian Field is a fictional venue** with a fictional layout; the venue graph the route finder searches is a hand-built 8-node approximation, not a real floor plan. AI calls now go through server-side API routes holding the key, but the per-IP rate limiter is in-memory — it does not survive multi-instance scaling and would need a shared store (e.g. Redis) in a real deployment. Advisory and incident state is per-browser, not shared across real clients, and volunteer verification is a frontend simulation (see the BACKEND TODO in `components/volunteer-hub/VolunteerSection.tsx`).
+## Quality gates
 
-Concrete next steps:
+```bash
+npm test          # logic tests + typed unit tests
+npm run lint      # eslint
+npx tsc --noEmit  # type check
+npm run build     # production build
+```
 
-1. **Real sensor integration** — replace the simulated occupancy walk with gate turnstile counts and computer-vision crowd density feeds, keeping `occupancyStatus()` as the shared classification layer and feeding the same numbers into the route finder's edge weights.
-2. **Finer-grained venue graph** — extend `ROUTE_NODES`/`ROUTE_EDGES` from today's 8 zone-level nodes to a real floor-plan graph (individual hallways, restrooms, first aid points), and set a fan's position via QR/NFC checkpoint scans instead of the current self-reported zone.
-3. **Crowd forecasting** — instead of routing on current occupancy, predict occupancy 5-10 minutes out (time-series or graph-based models fed by match events) so the route finder avoids a bottleneck before it forms, not after.
-4. **Live transit APIs** — swap the static shuttle/metro strings for GTFS-realtime feeds so the fan companion and ticker reflect actual departures and disruptions.
-5. **Staff authentication and roles** — put the ops command center behind SSO with per-role permissions (volunteer vs. supervisor vs. ops lead) and an audited advisory-broadcast approval step.
-6. **Load and failure testing** — soak-test the API proxy at match-day concurrency, chaos-test the offline fallbacks, and add end-to-end tests for the cross-surface advisory and escalation flows.
+## Honest limitations
+
+- Occupancy is authoritative only when a real telemetry gateway feeds `/api/occupancy`;
+  without it, the display shows an unavailable state rather than simulated numbers.
+- Indoor routing needs a surveyed `venue_nodes`/`venue_edges` graph per venue; venues
+  without one return "indoor data not published" instead of a guessed route.
+- The in‑memory rate limiter and route caches do not survive multi‑instance scaling.

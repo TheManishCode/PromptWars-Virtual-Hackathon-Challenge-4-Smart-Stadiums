@@ -37,7 +37,7 @@ export function StadiumsSection() {
 
   return (
     <section id="gates" aria-label="Stadium gates" className="relative">
-      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+      <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:pr-8">
             <KineticHeading lines={["Four", "Ways in"]} className="text-5xl sm:text-6xl lg:text-7xl" />

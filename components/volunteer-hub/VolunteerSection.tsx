@@ -580,7 +580,7 @@ function SopPanel() {
 export function VolunteerSection() {
   return (
     <section id="volunteers" aria-label="Volunteer hub" className="relative">
-      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+      <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
         <KineticHeading lines={["The people", "In volt vests"]} className="text-5xl sm:text-6xl lg:text-7xl" />
         <Reveal>
           <p className="mt-5 max-w-[52ch] text-[14.5px] leading-relaxed text-muted">

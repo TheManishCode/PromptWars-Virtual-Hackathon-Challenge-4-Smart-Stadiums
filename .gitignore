@@ -43,3 +43,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.local.example
+
+# docs — README is the only tracked markdown; keep dev/design notes local
+*.md
+!README.md
+
+# editor / OS cruft
+.idea/
+.vscode/
+Thumbs.db

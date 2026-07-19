@@ -3,7 +3,7 @@
 export function Footer() {
   return (
     <footer aria-label="Footer" className="relative z-10 border-t border-line">
-      <div className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-[1800px] px-4 py-16 sm:px-6">
         <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <div>
             <span aria-hidden="true" className="display-ghost display block text-[15vw] leading-none md:text-[7.5rem]">

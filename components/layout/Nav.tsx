@@ -24,13 +24,12 @@ export function Nav() {
 
   const [announce, setAnnounce] = useState("");
   const [translateStatus, setTranslateStatus] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-[80] border-b border-line bg-pitch/85 backdrop-blur-md">
       <nav
         aria-label="Primary"
-        className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 sm:px-6"
+        className="mx-auto flex min-h-16 max-w-[1800px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 sm:px-6"
       >
         <a href="#hero" className="flex items-center gap-2.5 no-underline">
           <span aria-hidden="true" className="blade inline-block h-5 w-5 bg-volt" />
@@ -42,7 +41,7 @@ export function Nav() {
           </span>
         </a>
 
-        <span className="hidden flex-1 items-center justify-center gap-5 text-[13.5px] lg:flex">
+        <span className="flex flex-1 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13.5px]">
           {LINKS.map((l) => (
             <a
               key={l.href}
@@ -77,7 +76,7 @@ export function Nav() {
           </select>
 
           <button
-            className="chip hidden sm:inline-flex"
+            className="chip"
             aria-pressed={simpleLanguage}
             onClick={() => {
               toggleSimpleLanguage();
@@ -91,59 +90,14 @@ export function Nav() {
             Simple language
           </button>
           <button
-            className="chip hidden sm:inline-flex"
+            className="chip"
             aria-pressed={highContrast}
             onClick={toggleHighContrast}
           >
             High contrast
           </button>
-
-          <button
-            className="chip lg:hidden"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-menu"
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            Menu
-          </button>
         </span>
       </nav>
-
-      {menuOpen && (
-        <div id="mobile-menu" className="border-t border-line px-4 py-3 lg:hidden">
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
-            {LINKS.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                className="text-muted no-underline hover:text-volt"
-                onClick={() => setMenuOpen(false)}
-              >
-                {l.label}
-              </a>
-            ))}
-          </div>
-          <div className="mt-3 flex gap-2 sm:hidden">
-            <button
-              className="chip"
-              aria-pressed={simpleLanguage}
-              onClick={() => {
-                toggleSimpleLanguage();
-                setAnnounce(
-                  !simpleLanguage
-                    ? "Simple language on — new Fan Companion and SOP assistant replies will use short sentences and plain words."
-                    : "Simple language off."
-                );
-              }}
-            >
-              Simple language
-            </button>
-            <button className="chip" aria-pressed={highContrast} onClick={toggleHighContrast}>
-              High contrast
-            </button>
-          </div>
-        </div>
-      )}
 
       <span className="sr-only" aria-live="polite">
         {announce}

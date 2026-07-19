@@ -17,7 +17,7 @@ export function HistorySection() {
 
   return (
     <section id="history" aria-label="History in the making" className="relative">
-      <div className="mx-auto max-w-[1400px] px-4 py-28 text-center sm:px-6 md:py-40">
+      <div className="mx-auto max-w-[1800px] px-4 py-28 text-center sm:px-6 md:py-40">
         <KineticHeading
           lines={["One kick", "Changed a final"]}
           className="text-6xl sm:text-7xl lg:text-8xl"

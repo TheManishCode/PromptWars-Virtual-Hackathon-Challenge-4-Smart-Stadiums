@@ -16,7 +16,7 @@ export function Scoreboard() {
 
   return (
     <section id="scores" aria-label="Live scoreboard" className="relative">
-      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+      <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
           <KineticHeading lines={["Matchday", "Live"]} className="text-5xl sm:text-6xl lg:text-7xl" />
           <a href="#groups" className="btn btn-ghost">

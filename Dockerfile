@@ -20,6 +20,11 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build --chown=app:app /app/.next ./.next
 COPY --from=build --chown=app:app /app/public ./public
 COPY --from=build --chown=app:app /app/next.config.ts ./next.config.ts
+# assets/ is read at runtime by /api/media/[assetKey]; db/ + scripts/ let the
+# container run `npm run db:migrate`.
+COPY --from=build --chown=app:app /app/assets ./assets
+COPY --from=build --chown=app:app /app/db ./db
+COPY --from=build --chown=app:app /app/scripts ./scripts
 USER app
 EXPOSE 3000
 CMD ["npm", "start"]

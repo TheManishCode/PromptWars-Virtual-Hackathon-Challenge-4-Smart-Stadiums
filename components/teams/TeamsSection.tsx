@@ -21,7 +21,7 @@ const TEAMS = [
 export function TeamsSection() {
   return (
     <section id="teams" aria-label="Top teams" className="relative">
-      <div className="mx-auto max-w-[1400px] px-4 py-24 sm:px-6 md:py-32">
+      <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
         <KineticHeading lines={["Banners of", "The tournament"]} className="text-5xl sm:text-6xl lg:text-7xl" />
         <Reveal>
           <p className="mt-5 max-w-[52ch] text-[14.5px] leading-relaxed text-muted">

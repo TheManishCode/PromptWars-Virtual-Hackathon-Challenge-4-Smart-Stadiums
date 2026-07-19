@@ -43,7 +43,7 @@ export function HeroSection() {
 
       <motion.div
         style={reduce ? undefined : { opacity: fade }}
-        className="relative mx-auto w-full max-w-[1400px] px-4 pb-24 pt-24 sm:px-6"
+        className="relative mx-auto w-full max-w-[1800px] px-4 pb-24 pt-24 sm:px-6"
       >
         <motion.h1
           className="display text-[15vw] leading-[0.88] sm:text-[13vw] lg:text-[10.5rem]"
