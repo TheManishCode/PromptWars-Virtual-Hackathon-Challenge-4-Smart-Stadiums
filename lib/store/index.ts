@@ -7,6 +7,7 @@ import { createTicketsSlice, type TicketsSlice } from "./ticketsSlice";
 import { createLiveFootballSlice, type LiveFootballSlice } from "./liveFootballSlice";
 import { createMapSlice, type MapSlice } from "./mapSlice";
 import { createVenuesSlice, type VenuesSlice } from "./venuesSlice";
+import { createContentSlice, type ContentSlice } from "./contentSlice";
 
 export type StoreState = SimulationSlice &
   IncidentsSlice &
@@ -15,7 +16,8 @@ export type StoreState = SimulationSlice &
   TicketsSlice &
   LiveFootballSlice &
   MapSlice &
-  VenuesSlice;
+  VenuesSlice &
+  ContentSlice;
 
 /* One store, eight slices. The 6-second occupancy tick fans out to leaf
    consumers (bowl, discs, readout, route costs, vendor waits, transport
@@ -39,4 +41,5 @@ export const useStore = create<StoreState>()((...a) => ({
   ...createLiveFootballSlice(...a),
   ...createMapSlice(...a),
   ...createVenuesSlice(...a),
+  ...createContentSlice(...a),
 }));

@@ -10,6 +10,7 @@ const SCORES_POLL_MS = FEED_TTL_MS.scores;
 const STANDINGS_POLL_MS = FEED_TTL_MS.standings;
 const FIXTURES_POLL_MS = FEED_TTL_MS.fixtures;
 const VENUES_POLL_MS = FEED_TTL_MS.venues;
+const CONTENT_POLL_MS = FEED_TTL_MS.fixtures; // news + highlights share the 5m cadence
 
 async function fetchJson(url: string) {
   const res = await fetch(url);
@@ -28,6 +29,8 @@ export function useLiveFootballData() {
   const setSecondaryFixtures = useStore((s) => s.setSecondaryFixtures);
   const setLiveDataStatus = useStore((s) => s.setLiveDataStatus);
   const setWorldCupVenues = useStore((s) => s.setWorldCupVenues);
+  const setNewsArticles = useStore((s) => s.setNewsArticles);
+  const setHighlightVideos = useStore((s) => s.setHighlightVideos);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,15 +59,30 @@ export function useLiveFootballData() {
         .then((data) => !cancelled && setWorldCupVenues(data.venues))
         .catch((err) => console.error("world cup venues fetch failed", err));
 
+    // Dynamic content feeds — fire after the fast feeds to avoid blocking.
+    const loadNews = () =>
+      fetchJson("/api/news")
+        .then((data) => !cancelled && setNewsArticles(data.articles ?? []))
+        .catch((err) => console.error("news fetch failed", err));
+
+    const loadHighlights = () =>
+      fetchJson("/api/highlights")
+        .then((data) => !cancelled && setHighlightVideos(data.videos ?? []))
+        .catch((err) => console.error("highlights fetch failed", err));
+
     Promise.allSettled([loadScores(), loadStandings(), loadFixtures()]).then(() => {
       if (!cancelled) setLiveDataStatus("ready");
     });
     loadVenues();
+    loadNews();
+    loadHighlights();
 
     const scoresId = setInterval(loadScores, SCORES_POLL_MS);
     const standingsId = setInterval(loadStandings, STANDINGS_POLL_MS);
     const fixturesId = setInterval(loadFixtures, FIXTURES_POLL_MS);
     const venuesId = setInterval(loadVenues, VENUES_POLL_MS);
+    const newsId = setInterval(loadNews, CONTENT_POLL_MS);
+    const highlightsId = setInterval(loadHighlights, CONTENT_POLL_MS);
 
     return () => {
       cancelled = true;
@@ -72,7 +90,10 @@ export function useLiveFootballData() {
       clearInterval(standingsId);
       clearInterval(fixturesId);
       clearInterval(venuesId);
+      clearInterval(newsId);
+      clearInterval(highlightsId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
+
