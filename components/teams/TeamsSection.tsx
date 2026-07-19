@@ -1,24 +1,30 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { TiltCard } from "@/components/ui/TiltCard";
 import { KineticHeading } from "@/components/ui/KineticHeading";
-
-/* Club banner artwork (408×612 PNGs) — each banner is a complete poster,
-   so the card is the image plus a caption. */
-const TEAMS = [
-  { img: "/assets/teams/real-madrid.png", name: "Real Madrid", country: "Spain" },
-  { img: "/assets/teams/barcelona.png", name: "FC Barcelona", country: "Spain" },
-  { img: "/assets/teams/man-city.png", name: "Manchester City", country: "England" },
-  { img: "/assets/teams/liverpool.png", name: "Liverpool FC", country: "England" },
-  { img: "/assets/teams/bayern-munich.png", name: "Bayern Munich", country: "Germany" },
-  { img: "/assets/teams/psg.png", name: "Paris Saint-Germain", country: "France" },
-  { img: "/assets/teams/man-united.png", name: "Manchester United", country: "England" },
-  { img: "/assets/teams/arsenal.png", name: "Arsenal", country: "England" },
-];
+import { fetchContentItems, type ContentItem } from "@/lib/client/content";
 
 export function TeamsSection() {
+  const [teams, setTeams] = useState<ContentItem[]>([]);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchContentItems("team")
+      .then((items) => {
+        if (!cancelled) setTeams(items);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <section id="teams" aria-label="Top teams" className="relative">
       <div className="mx-auto max-w-[1800px] px-4 py-24 sm:px-6 md:py-32">
@@ -29,21 +35,28 @@ export function TeamsSection() {
             through the group stage and onto Meridian Field.
           </p>
         </Reveal>
+        {loadError && (
+          <p className="mt-2 text-[13px] text-z-elevated" role="status">
+            Team banners couldn&apos;t be loaded right now — the content API didn&apos;t respond. Try refreshing shortly.
+          </p>
+        )}
 
         <Reveal stagger className="mt-12 grid grid-cols-2 gap-5 md:grid-cols-4">
-          {TEAMS.map(({ img, name, country }) => (
-            <RevealItem key={name}>
+          {teams.map(({ id, title, subtitle, imageUrl }) => (
+            <RevealItem key={id}>
               <TiltCard className="group">
-                <Image
-                  src={img}
-                  alt={`${name} club banner`}
-                  width={408}
-                  height={612}
-                  className="h-auto w-full transition-transform duration-300 group-hover:scale-[1.02]"
-                />
-                <p className="display m-0 mt-3 text-lg">{name}</p>
+                {imageUrl && (
+                  <Image
+                    src={imageUrl}
+                    alt={`${title} club banner`}
+                    width={408}
+                    height={612}
+                    className="h-auto w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                )}
+                <p className="display m-0 mt-3 text-lg">{title}</p>
                 <p className="m-0 mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-                  {country}
+                  {subtitle}
                 </p>
               </TiltCard>
             </RevealItem>

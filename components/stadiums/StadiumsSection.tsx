@@ -1,9 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useStore } from "@/lib/store";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { KineticHeading } from "@/components/ui/KineticHeading";
 import { CountUp } from "@/components/ui/CountUp";
+import { fetchContentItems, type ContentItem } from "@/lib/client/content";
 
 const GATES = [
   {
@@ -34,6 +37,22 @@ const GATES = [
 
 export function StadiumsSection() {
   const occupancy = useStore((s) => s.occupancy);
+  const [stadiums, setStadiums] = useState<ContentItem[]>([]);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchContentItems("stadium")
+      .then((items) => {
+        if (!cancelled) setStadiums(items);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <section id="gates" aria-label="Stadium gates" className="relative">
@@ -70,6 +89,43 @@ export function StadiumsSection() {
             ))}
           </Reveal>
         </div>
+
+        {loadError && (
+          <p className="mt-16 text-[13px] text-z-elevated" role="status">
+            Host stadium photos couldn&apos;t be loaded right now — the content API didn&apos;t respond. Try refreshing shortly.
+          </p>
+        )}
+        {stadiums.length > 0 && (
+          <div className="mt-16 border-t border-line-soft pt-12">
+            <h3 className="display text-3xl sm:text-4xl">Host stadiums</h3>
+            <p className="mt-2 max-w-[52ch] text-[13.5px] leading-relaxed text-muted">
+              Sixteen venues across the tournament — this one is just today&apos;s.
+            </p>
+            <Reveal stagger className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {stadiums.map(({ id, title, subtitle, imageUrl }) => (
+                <RevealItem key={id}>
+                  <figure className="m-0 overflow-hidden rounded border border-line-soft bg-surface-2">
+                    {imageUrl && (
+                      <Image
+                        src={imageUrl}
+                        alt={title}
+                        width={480}
+                        height={320}
+                        className="h-32 w-full object-cover sm:h-36"
+                      />
+                    )}
+                    <figcaption className="p-3">
+                      <p className="m-0 text-[13.5px] font-semibold">{title}</p>
+                      <p className="m-0 mt-0.5 font-mono text-[10.5px] uppercase tracking-wide text-muted">
+                        {subtitle}
+                      </p>
+                    </figcaption>
+                  </figure>
+                </RevealItem>
+              ))}
+            </Reveal>
+          </div>
+        )}
       </div>
     </section>
   );

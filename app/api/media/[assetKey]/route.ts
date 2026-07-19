@@ -18,7 +18,10 @@ export async function GET(_request: Request, context: { params: Promise<{ assetK
     return new Response(data, {
       headers: {
         "content-type": rows[0].mimeType,
-        "cache-control": "no-store, max-age=0, must-revalidate",
+        // /api/content appends ?v=<updatedAt> to every imageUrl it hands out,
+        // so a given URL is content-addressed: it can be cached forever, and
+        // an edited row simply produces a new URL instead of invalidating this one.
+        "cache-control": "public, max-age=31536000, immutable",
         "x-content-type-options": "nosniff",
       },
     });

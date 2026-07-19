@@ -31,6 +31,13 @@ export function requestWheelchairRoute() {
   });
 }
 
+/* Last-resort fallback so the map is never simply blank: only used when
+   neither a focused fixture nor any of the 16 real WC26 venues has resolved
+   in the DB yet (e.g. a fresh deployment before first enrichment completes).
+   Real, public coordinates for MetLife Stadium — not fabricated data, just
+   not the live-resolved answer. */
+const DEMO_VENUE = { id: "demo-metlife", canonicalName: "MetLife Stadium", latitude: 40.8135, longitude: -74.0745 };
+
 export function StadiumMap() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -41,6 +48,7 @@ export function StadiumMap() {
   const [steps, setSteps] = useState<{ instruction: string; distanceM: number; indoor: boolean }[]>([]);
   const [status, setStatus] = useState("Finding the current venue…");
   const [quality, setQuality] = useState("");
+  const [demoFallback, setDemoFallback] = useState(false);
 
   useEffect(() => {
     externalSetMode = setMode;
@@ -57,11 +65,24 @@ export function StadiumMap() {
         const focus = await focusResponse.json();
         let venueId = focus.primary?.venue?.id as string | undefined;
         if (!venueId) {
-          const venuesResponse = await fetch("/api/venues");
+          // No fixture currently in focus — fall back to any of the 16 real
+          // World Cup venues already resolved in the DB (this also kicks off
+          // background enrichment for whichever aren't resolved yet).
+          const venuesResponse = await fetch("/api/navigation/venues");
           const venuesData = await venuesResponse.json();
-          venueId = venuesData.venues?.find((venue: { lat?: number | null; lng?: number | null }) => venue.lat != null && venue.lng != null)?.id;
+          venueId = venuesData.venues?.[0]?.id as string | undefined;
         }
-        if (!venueId) throw new Error("No stored venue with verified coordinates");
+        if (!venueId) {
+          // Last resort: nothing has resolved yet (fresh deployment, DB not
+          // seeded, or both lookups failed) — show a real venue's location
+          // so the map isn't simply blank, and say plainly that it's a demo.
+          if (!cancelled) {
+            setContext({ venue: { id: DEMO_VENUE.id, canonicalName: DEMO_VENUE.canonicalName, latitude: DEMO_VENUE.latitude, longitude: DEMO_VENUE.longitude, boundaryGeojson: null, imageUrl: null }, nodes: [], indoorDataState: "not-published" });
+            setDemoFallback(true);
+            setStatus("Showing a demo venue — live venue data hasn't resolved yet. Routing is unavailable until it does.");
+          }
+          return;
+        }
         const response = await fetch(`/api/navigation/context?venueId=${encodeURIComponent(venueId)}`);
         if (!response.ok) throw new Error("Venue navigation data is unavailable");
         const data = await response.json() as Context;
@@ -129,6 +150,11 @@ export function StadiumMap() {
         <aside className="flex flex-col border-t border-line bg-surface p-5 lg:border-l lg:border-t-0">
           <span className="agent-tag self-start">Verified wayfinding</span><h3 className="display mt-3 text-3xl">{context?.venue.canonicalName ?? "Venue map"}</h3>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">Real OSM streets are routed by Valhalla. Indoor lines are shown only when the organizer publishes a surveyed venue graph.</p>
+          {demoFallback && (
+            <div className="mt-3 rounded border border-z-elevated/50 bg-z-elevated/10 p-3 text-[12.5px] leading-relaxed text-z-elevated" role="status">
+              Demo venue — live venue data for this deployment hasn&apos;t resolved yet. Routing is disabled until it does; this map is for orientation only.
+            </div>
+          )}
           <div className="mt-5 grid gap-3">
             <button className="btn btn-ghost" type="button" onClick={useLocation}>Use my location</button>
             <label className="text-[12px] font-semibold" htmlFor="map-start">Or start inside</label>
@@ -137,7 +163,7 @@ export function StadiumMap() {
             <select id="map-destination" className="field" value={destination} onChange={(event) => setDestination(event.target.value)}><option value="">Venue entrance</option>{context?.nodes.map((node) => <option key={node.id} value={node.id}>{node.label}</option>)}</select>
             <label className="text-[12px] font-semibold" htmlFor="map-mode">Route preference</label>
             <select id="map-mode" className="field" value={mode} onChange={(event) => setMode(event.target.value)}><option value="fastest">Fastest walk</option><option value="wheelchair">Step-free / wheelchair</option><option value="least-crowded">Least crowded</option></select>
-            <button className="btn btn-volt" type="button" onClick={findRoute} disabled={!context}>Find route</button>
+            <button className="btn btn-volt" type="button" onClick={findRoute} disabled={!context || demoFallback} title={demoFallback ? "Routing needs a resolved venue" : undefined}>Find route</button>
           </div>
           <p className="mt-4 text-[13px] text-muted" role="status" aria-live="polite">{status}</p>
           {quality && (

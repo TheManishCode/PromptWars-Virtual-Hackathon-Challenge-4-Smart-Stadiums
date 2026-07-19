@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { createSimulationSlice, type SimulationSlice } from "./simulationSlice";
 import { createIncidentsSlice, type IncidentsSlice } from "./incidentsSlice";
 import { createPreferencesSlice, type PreferencesSlice } from "./preferencesSlice";
@@ -34,13 +35,29 @@ export type StoreState = SimulationSlice &
    ponytail: ticketsSlice is still dead client-only state (in-memory
    registrations) kept wired only so TicketsSection builds; delete it when
    that section is rewired to a real ticket API. */
-export const useStore = create<StoreState>()((...a) => ({
-  ...createSimulationSlice(...a),
-  ...createIncidentsSlice(...a),
-  ...createPreferencesSlice(...a),
-  ...createVolunteerSlice(...a),
-  ...createTicketsSlice(...a),
-  ...createLiveFootballSlice(...a),
-  ...createVenuesSlice(...a),
-  ...createContentSlice(...a),
-}));
+/* Only the fan's own preferences persist across visits — simulation state,
+   chat history, and everything else here is intentionally session-only. */
+export const useStore = create<StoreState>()(
+  persist(
+    (...a) => ({
+      ...createSimulationSlice(...a),
+      ...createIncidentsSlice(...a),
+      ...createPreferencesSlice(...a),
+      ...createVolunteerSlice(...a),
+      ...createTicketsSlice(...a),
+      ...createLiveFootballSlice(...a),
+      ...createVenuesSlice(...a),
+      ...createContentSlice(...a),
+    }),
+    {
+      name: "stadiumsense-preferences",
+      partialize: (state) => ({
+        language: state.language,
+        fanZone: state.fanZone,
+        simpleLanguage: state.simpleLanguage,
+        tts: state.tts,
+        highContrast: state.highContrast,
+      }),
+    }
+  )
+);

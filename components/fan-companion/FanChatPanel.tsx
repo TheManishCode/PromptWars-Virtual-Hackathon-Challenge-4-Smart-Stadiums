@@ -33,6 +33,13 @@ const SEV_STYLES: Record<string, string> = {
   critical: "border-z-critical/60 text-z-critical",
 };
 
+/* A distress signal deserves reassurance before any network round trip,
+   not after — this is local and instant, never gated on the AI call. */
+const DISTRESS_PATTERN =
+  /dizzy|can'?t breathe|chest pain|unconscious|passed out|bleeding|choking|seizure|allergic reaction|heart attack|collapsed/i;
+const DISTRESS_REASSURANCE =
+  "Help is close. If this is an emergency, flag the nearest steward or staff member right now — don't wait for a reply here. I'm looking up guidance too.";
+
 const QUICK_PROMPTS: { label: string; prompt: string }[] = [
   {
     label: "Accessible route to my seat",
@@ -107,7 +114,13 @@ export function FanChatPanel() {
     if (!text || busy) return;
     if (!allowCall("fan-chat", 2500)) return;
     setBusy(true);
-    setMessages((m) => [...m, { role: "user", text }, { role: "assistant", text: "…" }]);
+    const distress = DISTRESS_PATTERN.test(text);
+    setMessages((m) => [
+      ...m,
+      { role: "user", text },
+      ...(distress ? [{ role: "assistant" as const, text: DISTRESS_REASSURANCE }] : []),
+      { role: "assistant", text: "…" },
+    ]);
     const state = useStore.getState();
     try {
       const { reply } = await postAi<{ reply: string }>("/api/fan-chat", {

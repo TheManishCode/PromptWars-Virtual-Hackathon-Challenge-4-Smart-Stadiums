@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { database, databaseUnavailable } from "@/lib/server/db";
 
-const categorySchema = z.enum(["player", "team"]);
+const categorySchema = z.enum(["player", "team", "stadium"]);
 
 export async function GET(request: Request) {
   const parsed = categorySchema.safeParse(new URL(request.url).searchParams.get("category"));

@@ -5,22 +5,28 @@ import Image from "next/image";
 import { Reveal } from "@/components/ui/Reveal";
 import { KineticHeading } from "@/components/ui/KineticHeading";
 import { useReducedMotion } from "@/hooks/useMediaFlags";
-
-/* Real collector-card artwork (408×612 PNGs with transparent backgrounds —
-   the figure breaks out of the card frame inside the image itself). */
-const PLAYERS = [
-  { img: "/assets/players/cristiano-ronaldo.png", name: "Cristiano Ronaldo", sub: "Portugal / No. 7" },
-  { img: "/assets/players/lionel-messi.png", name: "Lionel Messi", sub: "Argentina / No. 10" },
-  { img: "/assets/players/kylian-mbappe.png", name: "Kylian Mbappé", sub: "France / No. 10" },
-  { img: "/assets/players/erling-haaland.png", name: "Erling Haaland", sub: "Norway / No. 9" },
-  { img: "/assets/players/mohamed-salah.png", name: "Mohamed Salah", sub: "Egypt / No. 11" },
-  { img: "/assets/players/vinicius-jr.png", name: "Vinícius Júnior", sub: "Brazil / No. 7" },
-];
+import { fetchContentItems, type ContentItem } from "@/lib/client/content";
 
 export function PlayersSection() {
   const trackRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const [active, setActive] = useState(0);
+  const [players, setPlayers] = useState<ContentItem[]>([]);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchContentItems("player")
+      .then((items) => {
+        if (!cancelled) setPlayers(items);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const scrollBy = (left: number) =>
     trackRef.current?.scrollBy({ left, behavior: reducedMotion ? "auto" : "smooth" });
@@ -44,7 +50,7 @@ export function PlayersSection() {
     );
     cards.forEach((card) => observer.observe(card));
     return () => observer.disconnect();
-  }, []);
+  }, [players]);
 
   return (
     <section id="players" aria-label="Iconic players" className="relative overflow-hidden">
@@ -60,6 +66,11 @@ export function PlayersSection() {
             </button>
           </Reveal>
         </div>
+        {loadError && (
+          <p className="mt-2 text-[13px] text-z-elevated" role="status">
+            Player cards couldn&apos;t be loaded right now — the content API didn&apos;t respond. Try refreshing shortly.
+          </p>
+        )}
       </div>
 
       <div
@@ -68,9 +79,9 @@ export function PlayersSection() {
         aria-label="Player cards, scroll horizontally"
         className="flex snap-x snap-mandatory gap-6 overflow-x-auto px-[max(1rem,calc((100vw-1800px)/2+1rem))] pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {PLAYERS.map(({ img, name, sub }, i) => (
+        {players.map(({ id, title, subtitle, imageUrl }, i) => (
           <figure
-            key={name}
+            key={id}
             data-card={i}
             className={
               "m-0 w-[260px] shrink-0 snap-center transition-[transform,opacity] duration-500 sm:w-[300px] " +
@@ -81,17 +92,19 @@ export function PlayersSection() {
                   : "scale-[0.92] opacity-60")
             }
           >
-            <Image
-              src={img}
-              alt={`${name} collector card`}
-              width={408}
-              height={612}
-              className="h-auto w-full"
-            />
+            {imageUrl && (
+              <Image
+                src={imageUrl}
+                alt={`${title} collector card`}
+                width={408}
+                height={612}
+                className="h-auto w-full"
+              />
+            )}
             <figcaption className="mt-3">
-              <p className="display m-0 text-xl">{name}</p>
+              <p className="display m-0 text-xl">{title}</p>
               <p className="m-0 mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-                {sub}
+                {subtitle}
               </p>
             </figcaption>
           </figure>
