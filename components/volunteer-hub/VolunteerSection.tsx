@@ -6,11 +6,12 @@ import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { KineticHeading } from "@/components/ui/KineticHeading";
 import { allowCall } from "@/hooks/useRateLimitedAction";
 import { postAi } from "@/hooks/useAiCall";
+import { fetchSession, redeemInvitation, endSession, type SessionAccount } from "@/lib/client/session";
 import { ZONE_LIST, ZONE_IDS, zoneName } from "@/lib/helpers";
-import type { TicketRegistration } from "@/lib/types";
+import type { TicketRegistration, VolunteerProfile } from "@/lib/types";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
-import { sanitizeUserText, isValidZoneId, isValidVolunteerId, parseLanguageList } from "@/lib/logic.js";
+import { sanitizeUserText, isValidZoneId, parseLanguageList } from "@/lib/logic.js";
 
 const TASK_STATUS_LABELS: Record<string, string> = { open: "Open", claimed: "In progress", done: "Done" };
 const STATUS_BADGE: Record<string, string> = {
@@ -20,193 +21,139 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 /* Per the security handoff: volunteers are verified through organizer-issued
-   single-use invitations, never by uploading documents. This demo collects
-   contact basics only; the pending -> verified step is an explicit,
-   clearly-labeled demo control instead of a fake background review. */
+   single-use invitations, never by uploading documents, and never by
+   self-approval. There is no public "register as a volunteer" form — a
+   coordinator creates the invitation (with the volunteer ID and contact
+   details already known) via the Ops Center, and the candidate below only
+   proves they hold that invitation. Redeeming it is what verifies them. */
 
-function VolunteerProfilePanel() {
+function accountToProfile(account: SessionAccount | null): VolunteerProfile | null {
+  if (!account || account.role !== "volunteer" || !account.volunteerId) return null;
+  return {
+    name: account.displayName,
+    id: account.volunteerId,
+    languages: account.languages ?? [],
+    phone: account.phone ?? "",
+    status: account.verificationStatus === "verified" ? "verified" : "pending",
+    submittedMs: Date.now(),
+  };
+}
+
+function VolunteerAuthPanel() {
   const profile = useStore((s) => s.volunteerProfile);
-  const submitVolunteerProfile = useStore((s) => s.submitVolunteerProfile);
-  const simulateOrganizerApproval = useStore((s) => s.simulateOrganizerApproval);
-
-  const [modalOpen, setModalOpen] = useState(false);
+  const setVolunteerProfile = useStore((s) => s.setVolunteerProfile);
+  const [checking, setChecking] = useState(true);
+  const [token, setToken] = useState("");
   const [status, setStatus] = useState("");
-  const [modalStatus, setModalStatus] = useState("");
-  const [name, setName] = useState("");
-  const [volId, setVolId] = useState("");
-  const [langs, setLangs] = useState("");
-  const [phone, setPhone] = useState("");
-  const triggerRef = useRef<HTMLElement | null>(null);
-
-  function openModal() {
-    triggerRef.current = document.activeElement as HTMLElement;
-    const p = useStore.getState().volunteerProfile;
-    setName(p ? p.name : "");
-    setVolId(p ? p.id : "");
-    setLangs(p ? p.languages.join(", ") : "");
-    setPhone(p ? p.phone : "");
-    setModalStatus("");
-    setModalOpen(true);
-  }
-
-  function closeModal() {
-    setModalOpen(false);
-    triggerRef.current?.focus();
-  }
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!modalOpen) return;
-    const onKeydown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
-    };
-    document.addEventListener("keydown", onKeydown);
-    document.getElementById("vol-modal-name")?.focus();
-    return () => document.removeEventListener("keydown", onKeydown);
-  }, [modalOpen]);
-
-  function onModalSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const cleanName = sanitizeUserText(name, 60);
-    const id = volId.trim();
-    const languages = parseLanguageList(langs);
-    const cleanPhone = sanitizeUserText(phone, 30);
-
-    if (!cleanName) return setModalStatus("Enter your name.");
-    if (!isValidVolunteerId(id)) return setModalStatus("Volunteer ID must look like V-1042 (letters, dash, digits).");
-    if (!cleanPhone) return setModalStatus("Enter a phone number or radio channel ops can reach you on.");
-
-    submitVolunteerProfile({
-      name: cleanName,
-      id: id.toUpperCase(),
-      languages,
-      phone: cleanPhone,
-      status: "pending",
-      submittedMs: Date.now(),
+    let cancelled = false;
+    fetchSession().then((account) => {
+      if (cancelled) return;
+      setVolunteerProfile(accountToProfile(account));
+      setChecking(false);
     });
-    closeModal();
-    setStatus("Profile saved. Verification is issued by the organizer — no documents are collected.");
+    return () => {
+      cancelled = true;
+    };
+  }, [setVolunteerProfile]);
+
+  async function onRedeem(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || !token.trim()) return;
+    setBusy(true);
+    setStatus("Checking invitation…");
+    const result = await redeemInvitation(token);
+    if (!result.ok) {
+      setStatus(result.error);
+      setBusy(false);
+      return;
+    }
+    setVolunteerProfile(accountToProfile(await fetchSession()));
+    setToken("");
+    setStatus("");
+    setBusy(false);
+  }
+
+  async function onSignOut() {
+    await endSession();
+    setVolunteerProfile(null);
   }
 
   const initials = profile
     ? profile.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase()
     : "";
 
-  return (
-    <>
+  if (checking) {
+    return (
       <div className="blade console p-6">
-        <h3 className="display text-2xl">Volunteer profile</h3>
-        <p className="mt-2 max-w-[62ch] text-[13.5px] leading-relaxed text-muted">
-          {!profile
-            ? "Register once to submit or accept tasks below. Verification comes from an organizer-issued invitation; this app never asks for ID documents or selfies."
-            : profile.status === "verified"
-              ? "Your accreditation is verified. You can submit and accept tasks."
-              : "Profile saved. Waiting on the organizer's verification."}
-        </p>
+        <h3 className="display text-2xl">Volunteer access</h3>
+        <p className="mt-2 text-[13.5px] text-muted">Checking your session…</p>
+      </div>
+    );
+  }
 
-        {profile && (
-          <div className="mt-4 flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded bg-surface-2 font-mono text-[15px] font-bold text-volt">
-              {initials}
+  return (
+    <div className="blade console p-6">
+      <h3 className="display text-2xl">Volunteer access</h3>
+      {!profile ? (
+        <>
+          <p className="mt-2 max-w-[62ch] text-[13.5px] leading-relaxed text-muted">
+            New volunteers are added by the event coordinator, who issues a
+            one-time invitation code — this app never collects ID documents,
+            selfies, or self-declared verification.
+          </p>
+          <form onSubmit={onRedeem} className="mt-4 flex flex-wrap items-end gap-3">
+            <div className="grid gap-2">
+              <label className="text-[13px] font-medium" htmlFor="vol-token">
+                Invitation code
+              </label>
+              <input
+                id="vol-token"
+                className="field"
+                type="text"
+                maxLength={256}
+                placeholder="Paste your invitation code"
+                autoComplete="off"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold">
-                {profile.name} / {profile.id}
-                <span
-                  className={
-                    "rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-wide " +
-                    (profile.status === "verified"
-                      ? "border-z-normal/50 text-z-normal"
-                      : "border-z-elevated/50 text-z-elevated")
-                  }
-                >
-                  {profile.status === "verified" ? "Verified volunteer" : "Pending"}
-                </span>
-              </div>
-              <div className="text-[12.5px] text-muted">
-                {profile.languages.length ? "Speaks " + profile.languages.join(", ") : "No languages listed"}
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button className="btn btn-volt" type="button" onClick={openModal}>
-            {profile ? "Edit profile" : "Register as a volunteer"}
-          </button>
-          {profile && profile.status === "pending" && (
-            <button className="btn btn-ghost" type="button" onClick={simulateOrganizerApproval}>
-              Simulate organizer approval (demo)
+            <button className="btn btn-volt" type="submit" disabled={busy}>
+              Redeem
             </button>
-          )}
-          <span className="text-[13px] text-muted" aria-live="polite">
+          </form>
+          <p className="mt-3 text-[13px] text-muted">
+            No invitation yet? Contact your event coordinator with your name
+            and phone number to be added to the roster.
+          </p>
+          <span className="mt-2 block text-[13px] text-z-critical" aria-live="polite">
             {status}
           </span>
-        </div>
-      </div>
-
-      {/* Volunteer registration popup — NOT a page navigation. */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-pitch/80 p-4 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeModal();
-          }}
-        >
-          <div
-            className="console relative w-full max-w-md p-6"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="vol-modal-title"
-          >
-            <button className="chip absolute right-4 top-4" type="button" aria-label="Close" onClick={closeModal}>
-              Close
-            </button>
-            <h3 id="vol-modal-title" className="display text-2xl">
-              Register as a volunteer
-            </h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              Contact details only. Accreditation itself is issued by the
-              organizer through their roster invitations, so no ID documents,
-              selfies, or biometric data are ever uploaded here.
-            </p>
-            <form onSubmit={onModalSubmit} className="mt-4 grid gap-4">
-              <div className="grid gap-2">
-                <label className="text-[13px] font-medium" htmlFor="vol-modal-name">
-                  Name
-                </label>
-                <input id="vol-modal-name" className="field" type="text" maxLength={60} placeholder="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <label className="text-[13px] font-medium" htmlFor="vol-modal-id">
-                  Volunteer ID
-                </label>
-                <input id="vol-modal-id" className="field" type="text" maxLength={12} placeholder="e.g. V-1042" autoComplete="off" value={volId} onChange={(e) => setVolId(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <label className="text-[13px] font-medium" htmlFor="vol-modal-langs">
-                  Languages you speak
-                </label>
-                <input id="vol-modal-langs" className="field" type="text" maxLength={120} placeholder="e.g. English, Hindi, Spanish" autoComplete="off" value={langs} onChange={(e) => setLangs(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <label className="text-[13px] font-medium" htmlFor="vol-modal-phone">
-                  Phone or radio channel
-                </label>
-                <input id="vol-modal-phone" className="field" type="tel" maxLength={30} placeholder="e.g. +1 555-0142 or Channel 4" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <button className="btn btn-volt" type="submit">
-                  Save profile
-                </button>
-                <span className="text-[13px] text-muted" aria-live="polite">
-                  {modalStatus}
-                </span>
-              </div>
-            </form>
+        </>
+      ) : (
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded bg-surface-2 font-mono text-[15px] font-bold text-volt">
+            {initials}
           </div>
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold">
+              {profile.name} / {profile.id}
+              <span className="rounded-full border border-z-normal/50 px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-wide text-z-normal">
+                Verified volunteer
+              </span>
+            </div>
+            <div className="text-[12.5px] text-muted">
+              {profile.languages.length ? "Speaks " + profile.languages.join(", ") : "No languages listed"}
+            </div>
+          </div>
+          <button className="btn btn-ghost" type="button" onClick={onSignOut}>
+            Sign out
+          </button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -584,15 +531,15 @@ export function VolunteerSection() {
         <KineticHeading lines={["The people", "In volt vests"]} className="text-5xl sm:text-6xl lg:text-7xl" />
         <Reveal>
           <p className="mt-5 max-w-[52ch] text-[14.5px] leading-relaxed text-muted">
-            Register your volunteer profile, then submit or accept tasks, get
-            fast SOP guidance, and look up a fan&apos;s registered seat when
-            they need help finding it.
+            Redeem your coordinator-issued invitation, then submit or accept
+            tasks, get fast SOP guidance, and look up a fan&apos;s registered
+            seat when they need help finding it.
           </p>
         </Reveal>
 
         <Reveal stagger className="mt-12 grid gap-5">
           <RevealItem>
-            <VolunteerProfilePanel />
+            <VolunteerAuthPanel />
           </RevealItem>
           <div className="grid gap-5 lg:grid-cols-2">
             <RevealItem className="grid gap-5">

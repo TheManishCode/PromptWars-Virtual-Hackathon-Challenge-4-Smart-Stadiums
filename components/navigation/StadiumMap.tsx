@@ -8,6 +8,29 @@ type Node = { id: string; label: string; kind: string; latitude: number | null; 
 type Context = { venue: { id: string; canonicalName: string; latitude: number; longitude: number; boundaryGeojson: GeoJSON.Geometry | null; imageUrl: string | null }; nodes: Node[]; indoorDataState: "surveyed" | "not-published" };
 type Start = { latitude: number; longitude: number } | { nodeId: string };
 
+/* Route Confidence copy — honest about what this venue's data actually
+   supports, never a fabricated "verified by operator" claim. Keyed by the
+   dataQuality the real navigation API returns (lib/server/navigation.ts). */
+const CONFIDENCE_COPY: Record<string, { label: string; detail: string }> = {
+  surveyed: { label: "Verified", detail: "Indoor and outdoor geometry are both surveyed for this venue." },
+  hybrid: { label: "Partially verified", detail: "The outdoor leg follows real streets; part of the indoor leg is estimated, not surveyed." },
+  "outdoor-only": { label: "Outdoor only", detail: "Indoor geometry hasn't been published for this venue yet — this route ends at the entrance." },
+  "outdoor-plus-indoor-directions": { label: "Partially verified", detail: "The outdoor leg follows real streets; the indoor leg has directions only, no surveyed geometry." },
+  "directions-only": { label: "Directions only", detail: "No mapped geometry for this leg — only turn-by-turn text is available, not a drawn path." },
+};
+
+/* Route panel needs to be reachable from the Accessibility panel's "plan a
+   wheelchair route" shortcut — same module-level bridge pattern used by the
+   old RouteFinderPanel this component replaces. */
+let externalSetMode: ((m: string) => void) | null = null;
+export function requestWheelchairRoute() {
+  externalSetMode?.("wheelchair");
+  document.getElementById("route-panel")?.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "start",
+  });
+}
+
 export function StadiumMap() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -18,6 +41,13 @@ export function StadiumMap() {
   const [steps, setSteps] = useState<{ instruction: string; distanceM: number; indoor: boolean }[]>([]);
   const [status, setStatus] = useState("Finding the current venue…");
   const [quality, setQuality] = useState("");
+
+  useEffect(() => {
+    externalSetMode = setMode;
+    return () => {
+      externalSetMode = null;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +123,7 @@ export function StadiumMap() {
   }
 
   return (
-    <div className="console overflow-hidden">
+    <div className="console overflow-hidden" id="route-panel">
       <div className="grid min-h-[650px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="relative min-h-[430px] bg-surface-2"><div ref={containerRef} className="absolute inset-0" aria-label="Interactive stadium and surrounding walking map" />{!context && <div className="absolute inset-0 grid place-items-center p-8 text-center text-muted">{status}</div>}<span className="absolute bottom-3 left-3 z-10 rounded bg-white/95 px-2 py-1 font-mono text-[10px] text-black">500 m venue approach zone</span></div>
         <aside className="flex flex-col border-t border-line bg-surface p-5 lg:border-l lg:border-t-0">
@@ -109,7 +139,15 @@ export function StadiumMap() {
             <select id="map-mode" className="field" value={mode} onChange={(event) => setMode(event.target.value)}><option value="fastest">Fastest walk</option><option value="wheelchair">Step-free / wheelchair</option><option value="least-crowded">Least crowded</option></select>
             <button className="btn btn-volt" type="button" onClick={findRoute} disabled={!context}>Find route</button>
           </div>
-          <p className="mt-4 text-[13px] text-muted" role="status" aria-live="polite">{status}</p>{quality && <span className="font-mono text-[10px] uppercase tracking-wide text-volt">Route quality: {quality}</span>}
+          <p className="mt-4 text-[13px] text-muted" role="status" aria-live="polite">{status}</p>
+          {quality && (
+            <div className="mt-3 rounded border border-line-soft bg-surface-2/70 p-3 text-[12.5px] leading-relaxed">
+              <span className="font-mono text-[10px] uppercase tracking-wide text-volt">
+                Route confidence: {CONFIDENCE_COPY[quality]?.label ?? quality}
+              </span>
+              <p className="m-0 mt-1 text-muted">{CONFIDENCE_COPY[quality]?.detail ?? "Confidence data unavailable for this route."}</p>
+            </div>
+          )}
           {steps.length > 0 && <ol className="mt-4 max-h-56 space-y-2 overflow-auto border-t border-line pt-4 pl-5 text-[13px]">{steps.map((step, index) => <li key={`${step.instruction}-${index}`}>{step.instruction} <span className="text-muted">· {Math.round(step.distanceM)} m · {step.indoor ? "inside" : "outside"}</span></li>)}</ol>}
         </aside>
       </div>

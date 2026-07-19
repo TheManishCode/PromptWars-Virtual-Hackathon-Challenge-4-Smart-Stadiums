@@ -12,6 +12,8 @@ export interface AuthenticatedAccount {
   role: AccountRole;
   volunteerId: string | null;
   verificationStatus: string | null;
+  phone: string | null;
+  languages: string[] | null;
 }
 
 export async function getAuthenticatedAccount(request: Request): Promise<AuthenticatedAccount | null> {
@@ -20,7 +22,8 @@ export async function getAuthenticatedAccount(request: Request): Promise<Authent
   const sql = database();
   const rows = await sql<AuthenticatedAccount[]>`
     select a.id, a.email, a.display_name as "displayName", a.role,
-           v.volunteer_id as "volunteerId", v.verification_status as "verificationStatus"
+           v.volunteer_id as "volunteerId", v.verification_status as "verificationStatus",
+           v.phone, v.languages
       from auth_sessions s
       join accounts a on a.id = s.account_id
       left join volunteer_profiles v on v.account_id = a.id

@@ -1,43 +1,20 @@
 import type { StateCreator } from "zustand";
-import type { RosterEntry, VolunteerProfile, VolunteerTask } from "../types";
+import type { VolunteerProfile, VolunteerTask } from "../types";
 
 export interface VolunteerSlice {
-  /* Frontend-only stand-in for a verified volunteer account — same
-     BACKEND TODO as the original: a real deployment needs auth, a
-     server-side review queue, and server-owned status. */
+  /* Populated from the real session (lib/client/session.ts), never
+     self-declared — see components/volunteer-hub/VolunteerSection.tsx. */
   volunteerProfile: VolunteerProfile | null;
-  volunteerRoster: RosterEntry[];
   volunteerTasks: VolunteerTask[]; // newest first
   taskCounter: number;
-  submitVolunteerProfile: (profile: VolunteerProfile) => void;
-  /** Explicit, user-triggered demo control standing in for the organizer's
-      invitation flow. Never called automatically — the security handoff
-      forbids simulated background verification. */
-  simulateOrganizerApproval: () => void;
+  setVolunteerProfile: (profile: VolunteerProfile | null) => void;
   submitTask: (task: Omit<VolunteerTask, "id" | "status" | "assignee" | "createdMs">) => void;
   acceptTask: (taskId: string) => void;
   markTaskDone: (taskId: string) => void;
 }
 
-/* Keeps the ops-facing volunteer directory in sync with this session's own
-   profile. Real version is server-side, populated by every volunteer's
-   account, not upserted from one tab. */
-function upsertRoster(roster: RosterEntry[], p: VolunteerProfile): RosterEntry[] {
-  const existing = roster.find((v) => v.id === p.id);
-  if (existing) {
-    return roster.map((v) =>
-      v.id === p.id ? { ...v, name: p.name, phone: p.phone, languages: p.languages, status: p.status } : v
-    );
-  }
-  return [...roster, { id: p.id, name: p.name, phone: p.phone, languages: p.languages, status: p.status }];
-}
-
-export const createVolunteerSlice: StateCreator<VolunteerSlice, [], [], VolunteerSlice> = (set, get) => ({
+export const createVolunteerSlice: StateCreator<VolunteerSlice, [], [], VolunteerSlice> = (set) => ({
   volunteerProfile: null,
-  volunteerRoster: [
-    { id: "V-2210", name: "Amara O.", phone: "+1 555-0142", languages: ["English", "French"], status: "verified" },
-    { id: "V-3387", name: "Diego R.", phone: "+1 555-0198", languages: ["English", "Spanish"], status: "pending" },
-  ],
   volunteerTasks: [
     { id: "t-1", zoneId: "gate-c", title: "Guide fans through the south plaza surge", description: "Gate C is running hot pre-kickoff — help direct arriving fans toward the shorter Gate B line.", languagesNeeded: ["English", "Spanish"], status: "open", assignee: null, createdMs: Date.now() - 240000 },
     { id: "t-2", zoneId: "section-100s", title: "Escort a wheelchair-accessible group to Section 114", description: "Family of four, one wheelchair user, requested an escort from Gate C.", languagesNeeded: ["English", "Hindi"], status: "open", assignee: null, createdMs: Date.now() - 120000 },
@@ -45,21 +22,7 @@ export const createVolunteerSlice: StateCreator<VolunteerSlice, [], [], Voluntee
   ],
   taskCounter: 3,
 
-  submitVolunteerProfile: (profile) =>
-    set((state) => ({
-      volunteerProfile: profile,
-      volunteerRoster: upsertRoster(state.volunteerRoster, profile),
-    })),
-
-  simulateOrganizerApproval: () => {
-    const p = get().volunteerProfile;
-    if (!p || p.status !== "pending") return;
-    const verified: VolunteerProfile = { ...p, status: "verified" };
-    set((state) => ({
-      volunteerProfile: verified,
-      volunteerRoster: upsertRoster(state.volunteerRoster, verified),
-    }));
-  },
+  setVolunteerProfile: (profile) => set({ volunteerProfile: profile }),
 
   submitTask: (task) =>
     set((state) => {

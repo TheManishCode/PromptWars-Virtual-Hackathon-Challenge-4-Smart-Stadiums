@@ -1,16 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { KineticHeading } from "@/components/ui/KineticHeading";
 import { allowCall } from "@/hooks/useRateLimitedAction";
 import { postAi } from "@/hooks/useAiCall";
+import { fetchSession, redeemInvitation, endSession, type SessionAccount } from "@/lib/client/session";
 import { ZONE_LIST, ZONE_IDS, GATE_IDS, zoneName, formatTime } from "@/lib/helpers";
 import type { Advisory, AdvisorySeverity, Incident, IncidentStatus, Severity } from "@/lib/types";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
-import { sanitizeUserText, isValidZoneId, classifyIncidentFallback, predictTransportRisk, draftEvacuationPlan, ZONES, LANG_CODES } from "@/lib/logic.js";
+import { sanitizeUserText, isValidZoneId, isValidVolunteerId, parseLanguageList, classifyIncidentFallback, predictTransportRisk, draftEvacuationPlan, ZONES, LANG_CODES } from "@/lib/logic.js";
 
 const SEV_LABELS: Record<string, string> = { notice: "Notice", elevated: "Elevated", critical: "Critical" };
 
@@ -553,39 +554,408 @@ function EvacDraftPanel() {
   );
 }
 
-/* ---------------- volunteer directory ---------------- */
+/* ---------------- staff access ----------------
+   Everything in this section (incident triage, shift briefing, advisory
+   broadcast, evac draft) is gated server-side behind a real staff session
+   (lib/server/auth.ts authorizeStaff) — there is no separate password login,
+   staff sign in the same way volunteers do: redeeming a coordinator-issued
+   invitation. Only an ops_lead session (or the one-time deployment access
+   key, for the very first account) can create new invitations. */
 
-function VolunteerDirectoryPanel() {
-  const roster = useStore((s) => s.volunteerRoster);
+function StaffSignInPanel({ onSignedIn }: { onSignedIn: (account: SessionAccount) => void }) {
+  const [token, setToken] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [opsKey, setOpsKeyInput] = useState("");
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [bootstrapStatus, setBootstrapStatus] = useState("");
+  const [bootstrapBusy, setBootstrapBusy] = useState(false);
+
+  async function onRedeem(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || !token.trim()) return;
+    setBusy(true);
+    setStatus("Checking invitation…");
+    const result = await redeemInvitation(token);
+    if (!result.ok) {
+      setStatus(result.error);
+      setBusy(false);
+      return;
+    }
+    const account = await fetchSession();
+    if (account && account.role !== "volunteer") {
+      onSignedIn(account);
+    } else {
+      setStatus("That invitation is for a volunteer account, not staff.");
+      await endSession();
+    }
+    setBusy(false);
+  }
+
+  async function onBootstrap(e: React.FormEvent) {
+    e.preventDefault();
+    if (bootstrapBusy || !opsKey.trim() || !email.trim() || !displayName.trim()) return;
+    setBootstrapBusy(true);
+    setBootstrapStatus("Creating ops-lead invitation…");
+    try {
+      const res = await fetch("/api/ops/invitations", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-ops-key": opsKey },
+        body: JSON.stringify({ email: email.trim(), displayName: sanitizeUserText(displayName, 80), role: "ops_lead" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setBootstrapStatus(data.error || "Could not create the invitation — check the access key.");
+        return;
+      }
+      const { token: newToken } = await res.json();
+      const result = await redeemInvitation(newToken);
+      if (!result.ok) {
+        setBootstrapStatus(result.error);
+        return;
+      }
+      const account = await fetchSession();
+      if (account) onSignedIn(account);
+    } finally {
+      setOpsKeyInput("");
+      setBootstrapBusy(false);
+    }
+  }
+
+  return (
+    <div className="blade console p-6">
+      <span className="agent-tag">Ops Access</span>
+      <h3 className="display mt-3 text-2xl">Staff sign-in</h3>
+      <p className="mt-2 max-w-[62ch] text-[13.5px] leading-relaxed text-muted">
+        This command center is for accredited staff only. Sign in with the
+        invitation code your ops lead sent you — there is no separate
+        password to manage.
+      </p>
+      <form onSubmit={onRedeem} className="mt-4 flex flex-wrap items-end gap-3">
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="staff-token">
+            Invitation code
+          </label>
+          <input
+            id="staff-token"
+            className="field"
+            type="text"
+            maxLength={256}
+            placeholder="Paste your invitation code"
+            autoComplete="off"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          />
+        </div>
+        <button className="btn btn-volt" type="submit" disabled={busy}>
+          Sign in
+        </button>
+      </form>
+      <span className="mt-2 block text-[13px] text-z-critical" aria-live="polite">
+        {status}
+      </span>
+
+      <details className="i18n-skip mt-6">
+        <summary className="cursor-pointer text-[13px] font-medium text-muted">First-time setup (operators only)</summary>
+        <form onSubmit={onBootstrap} className="mt-4 grid gap-4">
+          <p className="text-[12.5px] leading-relaxed text-muted">
+            Creates the first ops-lead account using the deployment&apos;s
+            access key, then signs you in immediately. The key is used once
+            and never stored — every later invitation comes from this
+            ops-lead session instead.
+          </p>
+          <div className="grid gap-2">
+            <label className="text-[13px] font-medium" htmlFor="bootstrap-key">
+              Ops access key
+            </label>
+            <input id="bootstrap-key" className="field" type="password" autoComplete="off" value={opsKey} onChange={(e) => setOpsKeyInput(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <label className="text-[13px] font-medium" htmlFor="bootstrap-email">
+              Your email
+            </label>
+            <input id="bootstrap-email" className="field" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <label className="text-[13px] font-medium" htmlFor="bootstrap-name">
+              Your name
+            </label>
+            <input id="bootstrap-name" className="field" type="text" autoComplete="off" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn btn-ghost" type="submit" disabled={bootstrapBusy}>
+              Create ops-lead account &amp; sign in
+            </button>
+            <span className="text-[13px] text-muted" aria-live="polite">
+              {bootstrapStatus}
+            </span>
+          </div>
+        </form>
+      </details>
+    </div>
+  );
+}
+
+function StaffGate({ children }: { children: (account: SessionAccount) => React.ReactNode }) {
+  const [account, setAccount] = useState<SessionAccount | null | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSession().then((a) => {
+      if (!cancelled) setAccount(a);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (account === undefined) {
+    return (
+      <div className="console p-6">
+        <p className="text-[13.5px] text-muted">Checking your session…</p>
+      </div>
+    );
+  }
+  if (!account || account.role === "volunteer") {
+    return <StaffSignInPanel onSignedIn={setAccount} />;
+  }
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded border border-line-soft bg-surface-2/60 px-4 py-3 text-[13px]">
+        <span>
+          Signed in as <strong>{account.displayName}</strong> / {account.role === "ops_lead" ? "Ops lead" : "Supervisor"}
+        </span>
+        <button
+          className="chip"
+          type="button"
+          onClick={async () => {
+            await endSession();
+            setAccount(null);
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+      {children(account)}
+    </>
+  );
+}
+
+/* ---------------- invite a volunteer (ops_lead only) ---------------- */
+
+function InviteVolunteerPanel() {
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [volunteerId, setVolunteerId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [langs, setLangs] = useState("");
+  const [status, setStatus] = useState("");
+  const [invite, setInvite] = useState<{ token: string; expiresAt: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const cleanName = sanitizeUserText(displayName, 80);
+    const id = volunteerId.trim().toUpperCase();
+    if (!email.trim() || !cleanName || !isValidVolunteerId(id)) {
+      setStatus("Enter a valid email, name, and volunteer ID (e.g. V-1042).");
+      return;
+    }
+    setBusy(true);
+    setStatus("Creating invitation…");
+    setInvite(null);
+    try {
+      const res = await fetch("/api/ops/invitations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          displayName: cleanName,
+          role: "volunteer",
+          volunteerId: id,
+          phone: sanitizeUserText(phone, 30),
+          languages: parseLanguageList(langs),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setStatus(data.error || "Could not create the invitation.");
+        return;
+      }
+      setInvite(await res.json());
+      setStatus("Invitation created — share the code below with the volunteer directly.");
+      setEmail("");
+      setDisplayName("");
+      setVolunteerId("");
+      setPhone("");
+      setLangs("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="console p-6">
+      <span className="agent-tag">Ops Lead</span>
+      <h3 className="display mt-3 text-2xl">Invite a volunteer</h3>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+        Creates a one-time invitation code — no self-registration exists.
+        Deliver the code to the volunteer yourself; the app doesn&apos;t email
+        or text it for you.
+      </p>
+      <form onSubmit={onSubmit} className="mt-4 grid gap-4">
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="invite-email">
+            Email
+          </label>
+          <input id="invite-email" className="field" type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="invite-name">
+            Name
+          </label>
+          <input id="invite-name" className="field" type="text" maxLength={80} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        </div>
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="invite-vid">
+            Volunteer ID
+          </label>
+          <input id="invite-vid" className="field" type="text" maxLength={12} placeholder="e.g. V-1042" value={volunteerId} onChange={(e) => setVolunteerId(e.target.value)} />
+        </div>
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="invite-phone">
+            Phone
+          </label>
+          <input id="invite-phone" className="field" type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </div>
+        <div className="grid gap-2">
+          <label className="text-[13px] font-medium" htmlFor="invite-langs">
+            Languages
+          </label>
+          <input id="invite-langs" className="field" type="text" maxLength={120} placeholder="e.g. English, Hindi" value={langs} onChange={(e) => setLangs(e.target.value)} />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button className="btn btn-volt" type="submit" disabled={busy}>
+            Create invitation
+          </button>
+          <span className="text-[13px] text-muted" aria-live="polite">
+            {status}
+          </span>
+        </div>
+      </form>
+      {invite && (
+        <div className="mt-4 rounded border border-volt/30 bg-volt/5 p-4">
+          <p className="m-0 break-all font-mono text-[12.5px]">{invite.token}</p>
+          <p className="m-0 mt-1 text-[11px] text-muted">Expires {new Date(invite.expiresAt).toLocaleString()}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- volunteer roster (real backend, no self-approval) ---------------- */
+
+interface RosterRow {
+  accountId: string;
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  languages: string[];
+  status: "verified" | "suspended" | "revoked";
+}
+
+function VolunteerRosterPanel() {
+  const [roster, setRoster] = useState<RosterRow[]>([]);
+  const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  async function loadRoster(): Promise<RosterRow[] | null> {
+    const res = await fetch("/api/ops/volunteers");
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.volunteers as RosterRow[];
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    loadRoster().then((rows) => {
+      if (cancelled) return;
+      if (rows) setRoster(rows);
+      else setStatus("Could not load the roster.");
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function setStatusFor(accountId: string, next: RosterRow["status"]) {
+    setStatus("Updating…");
+    const res = await fetch(`/api/ops/volunteers/${accountId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: next }),
+    });
+    setStatus(res.ok ? "Updated." : "Update failed.");
+    if (res.ok) {
+      const rows = await loadRoster();
+      if (rows) setRoster(rows);
+    }
+  }
+
   return (
     <div className="console p-6">
       <span className="agent-tag">Volunteer Assistant</span>
-      <h3 className="display mt-3 text-2xl">Volunteer directory</h3>
+      <h3 className="display mt-3 text-2xl">Volunteer roster</h3>
       <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-        Everyone currently registered as a volunteer, with their verification
-        status and a number to reach them on.
+        Everyone with a redeemed invitation. Suspend or revoke access here —
+        candidates can never approve themselves.
       </p>
-      <ul className="m-0 mt-4 list-none space-y-3 p-0" aria-live="polite" aria-label="Volunteer contact directory">
+      <span className="mt-2 block text-[13px] text-muted" aria-live="polite">
+        {status}
+      </span>
+      <ul className="m-0 mt-4 list-none space-y-3 p-0" aria-live="polite" aria-label="Volunteer roster">
+        {loading && <li className="text-[13px] text-muted">Loading…</li>}
+        {!loading && roster.length === 0 && <li className="text-[13px] text-muted">No volunteers yet.</li>}
         {roster.map((v) => (
-          <li key={v.id} className="rounded border border-line-soft bg-surface-2/60 px-4 py-3 text-[13.5px]">
+          <li key={v.accountId} className="rounded border border-line-soft bg-surface-2/60 px-4 py-3 text-[13.5px]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">
                 {v.name} / {v.id}
               </span>
-              <Badge kind={v.status === "verified" ? "resolved" : "elevated"}>
-                {v.status === "verified" ? "Verified" : "Pending"}
+              <Badge kind={v.status === "verified" ? "resolved" : v.status === "suspended" ? "elevated" : "critical"}>
+                {v.status[0].toUpperCase() + v.status.slice(1)}
               </Badge>
             </div>
             <span className="block text-muted">
               {v.languages.length ? "Speaks " + v.languages.join(", ") : "No languages listed"}
             </span>
-            <a
-              className="text-volt"
-              href={"tel:" + v.phone.replace(/[^0-9+]/g, "")}
-              aria-label={"Call " + v.name + " at " + v.phone}
-            >
-              {v.phone}
-            </a>
+            {v.phone && (
+              <a className="text-volt" href={"tel:" + v.phone.replace(/[^0-9+]/g, "")} aria-label={"Call " + v.name + " at " + v.phone}>
+                {v.phone}
+              </a>
+            )}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {v.status !== "verified" && (
+                <button className="chip" type="button" onClick={() => setStatusFor(v.accountId, "verified")}>
+                  Re-verify
+                </button>
+              )}
+              {v.status !== "suspended" && (
+                <button className="chip" type="button" onClick={() => setStatusFor(v.accountId, "suspended")}>
+                  Suspend
+                </button>
+              )}
+              {v.status !== "revoked" && (
+                <button className="chip" type="button" onClick={() => setStatusFor(v.accountId, "revoked")}>
+                  Revoke
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -669,17 +1039,24 @@ export function OpsSection() {
           </p>
         </Reveal>
 
-        <Reveal stagger className="mt-12 grid gap-5 lg:grid-cols-2">
-          <RevealItem className="grid gap-5 content-start">
-            <IncidentIntakePanel />
-            <ShiftBriefingPanel />
-            <TransportWatchPanel />
-          </RevealItem>
-          <RevealItem className="grid gap-5 content-start">
-            <AdvisoryBroadcastPanel />
-            <EvacDraftPanel />
-            <VolunteerDirectoryPanel />
-          </RevealItem>
+        <Reveal stagger className="mt-12">
+          <StaffGate>
+            {(account) => (
+              <div className="grid gap-5 lg:grid-cols-2">
+                <RevealItem className="grid gap-5 content-start">
+                  <IncidentIntakePanel />
+                  <ShiftBriefingPanel />
+                  <TransportWatchPanel />
+                </RevealItem>
+                <RevealItem className="grid gap-5 content-start">
+                  <AdvisoryBroadcastPanel />
+                  <EvacDraftPanel />
+                  {account.role === "ops_lead" && <InviteVolunteerPanel />}
+                  <VolunteerRosterPanel />
+                </RevealItem>
+              </div>
+            )}
+          </StaffGate>
         </Reveal>
 
         <AboutPanel />

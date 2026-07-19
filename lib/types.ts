@@ -6,7 +6,6 @@ export type IncidentStatus = "open" | "acknowledged" | "resolved";
 export type AdvisorySeverity = "notice" | "elevated" | "critical";
 export type TaskStatus = "open" | "claimed" | "done";
 export type VolunteerStatus = "pending" | "verified";
-export type RouteMode = "fastest" | "crowd" | "wheelchair" | "safest" | "family";
 
 export interface Incident {
   id: string;
@@ -48,14 +47,6 @@ export interface VolunteerProfile {
   phone: string;
   status: VolunteerStatus;
   submittedMs: number;
-}
-
-export interface RosterEntry {
-  id: string;
-  name: string;
-  phone: string;
-  languages: string[];
-  status: VolunteerStatus;
 }
 
 export interface TaskAssignee {

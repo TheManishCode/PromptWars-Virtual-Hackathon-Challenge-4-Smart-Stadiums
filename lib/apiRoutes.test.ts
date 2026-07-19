@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { POST as fanChat } from "../app/api/fan-chat/route";
-import { POST as routeFinder } from "../app/api/route-finder/route";
 import { POST as triage } from "../app/api/incident-triage/route";
 import { isAllowedOrigin } from "./apiShared";
 
@@ -42,16 +41,6 @@ test("fan-chat rejects unknown language and oversized history", async () => {
   assert.equal((await fanChat(post("http://x/", { ...base, language: "Klingon" }))).status, 400);
   const history = Array.from({ length: 9 }, () => ({ role: "user", text: "x" }));
   assert.equal((await fanChat(post("http://x/", { ...base, language: "English", history }))).status, 400);
-});
-
-test("route-finder rejects invalid mode and incomplete occupancy", async () => {
-  const body = { from: "gate-a", to: "gate-b", mode: "teleport", occupancy: OCCUPANCY };
-  assert.equal((await routeFinder(post("http://x/", body))).status, 400);
-  const partial = { "gate-a": 10 };
-  assert.equal(
-    (await routeFinder(post("http://x/", { ...body, mode: "fastest", occupancy: partial }))).status,
-    400
-  );
 });
 
 test("incident-triage does not accept the bootstrap key as staff authentication", async () => {

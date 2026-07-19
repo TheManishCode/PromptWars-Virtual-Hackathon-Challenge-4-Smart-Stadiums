@@ -4,7 +4,7 @@ import { useStore } from "@/lib/store";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { KineticHeading } from "@/components/ui/KineticHeading";
 import { FanChatPanel } from "./FanChatPanel";
-import { RouteFinderPanel, requestWheelchairRoute } from "./RouteFinderPanel";
+import { StadiumMap, requestWheelchairRoute } from "@/components/navigation/StadiumMap";
 import { ZONE_LIST, zoneName } from "@/lib/helpers";
 import { ZONE_COLORS } from "@/lib/bowl";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -108,12 +108,15 @@ export function FanSection() {
           </p>
         </Reveal>
 
-        <Reveal stagger className="mt-12 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+        <Reveal>
+          <RevealItem className="mt-12">
+            <StadiumMap />
+          </RevealItem>
+        </Reveal>
+
+        <Reveal stagger className="mt-5 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
           <RevealItem className="lg:row-span-2">
             <FanChatPanel />
-          </RevealItem>
-          <RevealItem>
-            <RouteFinderPanel />
           </RevealItem>
           <RevealItem>
             <AccessibilityPanel />

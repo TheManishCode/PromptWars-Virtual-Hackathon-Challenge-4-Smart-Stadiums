@@ -5,7 +5,6 @@ import { createPreferencesSlice, type PreferencesSlice } from "./preferencesSlic
 import { createVolunteerSlice, type VolunteerSlice } from "./volunteerSlice";
 import { createTicketsSlice, type TicketsSlice } from "./ticketsSlice";
 import { createLiveFootballSlice, type LiveFootballSlice } from "./liveFootballSlice";
-import { createMapSlice, type MapSlice } from "./mapSlice";
 import { createVenuesSlice, type VenuesSlice } from "./venuesSlice";
 import { createContentSlice, type ContentSlice } from "./contentSlice";
 
@@ -15,7 +14,6 @@ export type StoreState = SimulationSlice &
   VolunteerSlice &
   TicketsSlice &
   LiveFootballSlice &
-  MapSlice &
   VenuesSlice &
   ContentSlice;
 
@@ -26,12 +24,16 @@ export type StoreState = SimulationSlice &
    liveFootballSlice holds real data fetched from football-data.org (see
    hooks/useLiveFootballData.ts) — occupancy/incidents/shuttle/cups stay
    simulated since there is no real API for a fictional venue's stadium ops.
-   mapSlice holds the fan-companion route finder's last computed route so the
-   live stadium map can render the same path. venuesSlice holds real FIFA
-   World Cup 2026 host venues.
-   ponytail: volunteer/tickets slices are dead client-only state (self-verify,
-   in-memory tickets) kept wired only so the not-yet-rewired sections build;
-   delete both when those sections are rewired to the volunteer/ticket APIs. */
+   venuesSlice holds real FIFA World Cup 2026 host venues. Navigation is a
+   real Dijkstra/Valhalla engine (lib/server/navigation.ts) rendered by
+   components/navigation/StadiumMap.tsx — it fetches its own route state
+   directly rather than going through this client store.
+   volunteerSlice now only holds the session-derived profile (see
+   components/volunteer-hub/VolunteerSection.tsx) plus a local demo task
+   board; real verification lives server-side (lib/server/auth.ts).
+   ponytail: ticketsSlice is still dead client-only state (in-memory
+   registrations) kept wired only so TicketsSection builds; delete it when
+   that section is rewired to a real ticket API. */
 export const useStore = create<StoreState>()((...a) => ({
   ...createSimulationSlice(...a),
   ...createIncidentsSlice(...a),
@@ -39,7 +41,6 @@ export const useStore = create<StoreState>()((...a) => ({
   ...createVolunteerSlice(...a),
   ...createTicketsSlice(...a),
   ...createLiveFootballSlice(...a),
-  ...createMapSlice(...a),
   ...createVenuesSlice(...a),
   ...createContentSlice(...a),
 }));
