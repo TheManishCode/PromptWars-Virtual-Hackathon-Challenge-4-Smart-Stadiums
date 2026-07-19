@@ -1,5 +1,7 @@
 "use client";
 
+import { ContactForm } from "./ContactForm";
+
 export function Footer() {
   return (
     <footer aria-label="Footer" className="relative z-10 border-t border-line">
@@ -28,6 +30,7 @@ export function Footer() {
             <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">Legal</span>
             <a className="text-muted no-underline hover:text-volt" href="#main">Privacy policy</a>
             <a className="text-muted no-underline hover:text-volt" href="#main">Terms of service</a>
+            <ContactForm />
           </nav>
         </div>
 

@@ -277,7 +277,24 @@ export function FanChatPanel() {
           title={speechSupported.tts ? "Read replies aloud" : "Text-to-speech is not supported in this browser"}
           disabled={!speechSupported.tts}
           onClick={() => {
-            if (tts) window.speechSynthesis?.cancel();
+            if (tts) {
+              window.speechSynthesis?.cancel();
+            } else {
+              // Speak once, synchronously, inside this click — not inside the
+              // later async AI-reply callback. Browsers tie speechSynthesis
+              // permission to a direct user gesture; calling it only after an
+              // awaited fetch resolves can silently be blocked. This both
+              // confirms the toggle worked and "warms up" the engine so the
+              // reply that follows is allowed to speak too.
+              try {
+                window.speechSynthesis?.cancel();
+                const confirmUtterance = new SpeechSynthesisUtterance("Reading replies aloud.");
+                confirmUtterance.lang = (LANG_CODES as Record<string, string>)[language] || "en-US";
+                window.speechSynthesis?.speak(confirmUtterance);
+              } catch {
+                /* best-effort — the toggle still switches state either way */
+              }
+            }
             toggleTts();
           }}
         >
