@@ -98,6 +98,7 @@ export function PlayersSection() {
                 alt={`${title} collector card`}
                 width={408}
                 height={612}
+                unoptimized
                 className="h-auto w-full"
               />
             )}

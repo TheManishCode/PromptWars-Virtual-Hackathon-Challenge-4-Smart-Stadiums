@@ -51,6 +51,7 @@ export function TeamsSection() {
                     alt={`${title} club banner`}
                     width={408}
                     height={612}
+                    unoptimized
                     className="h-auto w-full transition-transform duration-300 group-hover:scale-[1.02]"
                   />
                 )}

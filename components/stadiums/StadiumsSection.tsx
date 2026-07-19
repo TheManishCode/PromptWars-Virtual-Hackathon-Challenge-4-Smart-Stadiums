@@ -111,6 +111,7 @@ export function StadiumsSection() {
                         alt={title}
                         width={480}
                         height={320}
+                        unoptimized
                         className="h-32 w-full object-cover sm:h-36"
                       />
                     )}
