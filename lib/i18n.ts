@@ -133,16 +133,36 @@ function restorePageToEnglish() {
 /** Server cap on strings per translate call (mirrors the route's zod max). */
 const MAX_BATCH = 400;
 
-export async function translatePage(language: string, setStatus: (s: string) => void) {
-  collectI18nItems();
+/* The language currently applied, tracked at module scope so the mutation
+   observer below (content that mounts *after* a language was chosen — a
+   fetched card list, a new chat message, a newly opened modal) knows what
+   to translate new content into without the caller passing it around. */
+let currentLanguage = "English";
 
-  if (language === "English") {
-    restorePageToEnglish();
+let observer: MutationObserver | null = null;
+let observedRoot: Element | null = null;
+const OBSERVE_OPTS: MutationObserverInit = { childList: true, subtree: true, characterData: true };
+
+/** Runs a DOM-writing fn with the mutation observer paused, so our own
+    translation writes don't retrigger it (an infinite translate loop). */
+function withObserverPaused(fn: () => void) {
+  if (!observer || !observedRoot) {
+    fn();
     return;
   }
+  observer.disconnect();
+  fn();
+  observer.observe(observedRoot, OBSERVE_OPTS);
+}
 
-  // Static dictionary + anything already AI-translated: instant, offline.
-  const missing = applyLanguage(language);
+/** Applies the cached dictionary immediately, then fills in anything still
+    missing via the AI batch endpoint. Shared by translatePage() (explicit
+    language switch) and the mutation observer (content that mounted late). */
+async function syncLanguage(language: string, setStatus: (s: string) => void) {
+  let missing: string[] = [];
+  withObserverPaused(() => {
+    missing = applyLanguage(language);
+  });
   if (!missing.length || pageTranslateBusy) return;
 
   pageTranslateBusy = true;
@@ -165,11 +185,45 @@ export async function translatePage(language: string, setStatus: (s: string) => 
     batch.forEach((original, i) => {
       if (typeof translated[i] === "string" && translated[i]) cache[original] = translated[i];
     });
-    applyLanguage(language);
+    withObserverPaused(() => applyLanguage(language));
     setStatus("");
   } catch {
     setStatus("Showing the guaranteed translations for now — the rest of the page couldn't reach the AI translator.");
   } finally {
     pageTranslateBusy = false;
   }
+}
+
+export async function translatePage(language: string, setStatus: (s: string) => void) {
+  currentLanguage = language;
+  collectI18nItems();
+
+  if (language === "English") {
+    withObserverPaused(restorePageToEnglish);
+    return;
+  }
+
+  await syncLanguage(language, setStatus);
+}
+
+/** Call once (e.g. on app mount) so content that renders after a language
+    was already chosen — live-fetched cards, new chat/incident/advisory
+    entries, modals — gets covered too, not just what existed at the last
+    explicit language switch. No-ops in English and does nothing until a
+    non-English language has actually been chosen. */
+export function watchForNewContent(setStatus: (s: string) => void) {
+  if (observer || typeof MutationObserver === "undefined") return;
+  const root = document.getElementById("main");
+  if (!root) return;
+  observedRoot = root;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  observer = new MutationObserver(() => {
+    if (currentLanguage === "English") return;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      collectI18nItems();
+      syncLanguage(currentLanguage, setStatus);
+    }, 350);
+  });
+  observer.observe(root, OBSERVE_OPTS);
 }

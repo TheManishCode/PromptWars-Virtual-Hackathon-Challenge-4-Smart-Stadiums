@@ -53,18 +53,32 @@ test("incident-triage does not accept the bootstrap key as staff authentication"
   else process.env.OPS_ACCESS_KEY = previous;
 });
 
+/* isAllowedOrigin falls back to the request URL's own origin only when
+   PUBLIC_APP_ORIGIN isn't configured — these tests assume that fallback, so
+   they must isolate themselves from whatever the ambient environment (CI,
+   a developer's .env.local) has actually set it to. */
+function withoutPublicAppOrigin<T>(fn: () => T): T {
+  const previous = process.env.PUBLIC_APP_ORIGIN;
+  delete process.env.PUBLIC_APP_ORIGIN;
+  try {
+    return fn();
+  } finally {
+    if (previous !== undefined) process.env.PUBLIC_APP_ORIGIN = previous;
+  }
+}
+
 test("cross-origin browser POSTs are refused, same-origin and tools pass", async () => {
   const cross = post("http://ours.example/api/fan-chat", {}, { origin: "https://evil.example", host: "ours.example" });
-  assert.equal(isAllowedOrigin(cross), false);
+  assert.equal(withoutPublicAppOrigin(() => isAllowedOrigin(cross)), false);
   assert.equal((await fanChat(cross)).status, 403);
 
   const same = post("http://ours.example/", {}, { origin: "http://ours.example", host: "ours.example" });
-  assert.equal(isAllowedOrigin(same), true);
+  assert.equal(withoutPublicAppOrigin(() => isAllowedOrigin(same)), true);
   const noOrigin = post("http://ours.example/", {}, { host: "ours.example" });
-  assert.equal(isAllowedOrigin(noOrigin), true);
+  assert.equal(withoutPublicAppOrigin(() => isAllowedOrigin(noOrigin)), true);
 });
 
 test("origin matching includes the scheme, not only the host", () => {
   const downgrade = post("https://ours.example/", {}, { origin: "http://ours.example" });
-  assert.equal(isAllowedOrigin(downgrade), false);
+  assert.equal(withoutPublicAppOrigin(() => isAllowedOrigin(downgrade)), false);
 });

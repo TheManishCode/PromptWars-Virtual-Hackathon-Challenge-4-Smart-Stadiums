@@ -11,7 +11,7 @@ import { ZONE_LIST, ZONE_IDS, zoneName } from "@/lib/helpers";
 import type { TicketRegistration, VolunteerProfile } from "@/lib/types";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
-import { sanitizeUserText, isValidZoneId, parseLanguageList } from "@/lib/logic.js";
+import { sanitizeUserText, isValidZoneId, parseLanguageList, answerSopFromKB, SOP_KB } from "@/lib/logic.js";
 
 const TASK_STATUS_LABELS: Record<string, string> = { open: "Open", claimed: "In progress", done: "Done" };
 const STATUS_BADGE: Record<string, string> = {
@@ -405,6 +405,7 @@ function TaskBoardPanel() {
 interface SopMsg {
   role: "user" | "assistant" | "error";
   text: string;
+  note?: string;
 }
 
 function SopPanel() {
@@ -432,9 +433,16 @@ function SopPanel() {
       });
       setMessages((m) => [...m.slice(0, -1), { role: "assistant", text: reply }]);
     } catch {
+      // When the AI (or the auth-gated route) can't be reached, fall back to
+      // the approved SOP knowledge base so the volunteer still gets the real
+      // printed procedure — only genuinely unmatched questions get sent to
+      // radio dispatch instead of a blanket "could not be reached".
+      const offline = answerSopFromKB(text, SOP_KB) as string | null;
       setMessages((m) => [
         ...m.slice(0, -1),
-        { role: "error", text: "The assistant could not be reached — radio dispatch now for guidance on this situation." },
+        offline
+          ? { role: "assistant", text: offline, note: "From the approved procedures — the AI assistant could not be reached." }
+          : { role: "error", text: "The assistant could not be reached, and this isn't a procedure I have on file — radio dispatch now for guidance on this situation." },
       ]);
     } finally {
       setBusy(false);
@@ -486,6 +494,7 @@ function SopPanel() {
               }
             >
               <p className="m-0">{m.text}</p>
+              {m.note && <small className="mt-1 block text-[11.5px] text-muted">{m.note}</small>}
             </div>
           </div>
         ))}

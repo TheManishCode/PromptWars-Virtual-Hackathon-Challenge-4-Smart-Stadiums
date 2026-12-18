@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useStore } from "@/lib/store";
-import { collectI18nItems } from "@/lib/i18n";
+import { collectI18nItems, translatePage, watchForNewContent } from "@/lib/i18n";
 import { useSimulationTick } from "@/hooks/useSimulationTick";
 import { WorldCanvas } from "@/components/three/WorldCanvas";
 import { SmoothScroll } from "@/components/ui/SmoothScroll";
@@ -39,8 +39,17 @@ export function AppShell() {
 
   // Walk the rendered DOM once so translatePage() has text/attr nodes to
   // swap — without this the language switcher has nothing to translate.
+  // watchForNewContent then keeps covering content that mounts later (a
+  // fetched card list, a new chat/incident entry, a modal) under whatever
+  // language is already active, not just what existed at the last switch.
   useEffect(() => {
     collectI18nItems();
+    watchForNewContent(() => {});
+    // The chosen language persists across visits (lib/store/index.ts) — a
+    // returning non-English visitor needs the page actually re-translated
+    // on this fresh load, not just the <select> showing their language.
+    const language = useStore.getState().language;
+    if (language !== "English") translatePage(language, () => {});
   }, []);
 
   return (

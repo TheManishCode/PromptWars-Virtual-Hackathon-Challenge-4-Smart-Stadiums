@@ -7,7 +7,7 @@ import { postAi } from "@/hooks/useAiCall";
 import { ZONE_LIST } from "@/lib/helpers";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS module moved verbatim from the original build
-import { sanitizeUserText, answerFromKBFallback, STADIUM_KB, LANG_CODES, isValidZoneId } from "@/lib/logic.js";
+import { sanitizeUserText, answerFromKBFallback, STADIUM_KB, LANG_CODES, isValidZoneId, isDistressSignal } from "@/lib/logic.js";
 
 const WELCOME_I18N: Record<string, string> = {
   English: "Welcome to Meridian Field. Ask me about routes, gates, transport, water stations, or accessibility — in any of the seven languages above.",
@@ -32,6 +32,12 @@ const SEV_STYLES: Record<string, string> = {
   elevated: "border-z-elevated/60 text-z-elevated",
   critical: "border-z-critical/60 text-z-critical",
 };
+
+/* A distress signal deserves reassurance before any network round trip, not
+   after — shown synchronously via isDistressSignal (lib/logic.js), never
+   gated on the AI call. */
+const DISTRESS_REASSURANCE =
+  "Help is close. If this is an emergency, flag the nearest steward or staff member right now — don't wait for a reply here. I'm looking up guidance too.";
 
 const QUICK_PROMPTS: { label: string; prompt: string }[] = [
   {
@@ -107,7 +113,13 @@ export function FanChatPanel() {
     if (!text || busy) return;
     if (!allowCall("fan-chat", 2500)) return;
     setBusy(true);
-    setMessages((m) => [...m, { role: "user", text }, { role: "assistant", text: "…" }]);
+    const distress = isDistressSignal(text);
+    setMessages((m) => [
+      ...m,
+      { role: "user", text },
+      ...(distress ? [{ role: "assistant" as const, text: DISTRESS_REASSURANCE }] : []),
+      { role: "assistant", text: "…" },
+    ]);
     const state = useStore.getState();
     try {
       const { reply } = await postAi<{ reply: string }>("/api/fan-chat", {
@@ -264,7 +276,24 @@ export function FanChatPanel() {
           title={speechSupported.tts ? "Read replies aloud" : "Text-to-speech is not supported in this browser"}
           disabled={!speechSupported.tts}
           onClick={() => {
-            if (tts) window.speechSynthesis?.cancel();
+            if (tts) {
+              window.speechSynthesis?.cancel();
+            } else {
+              // Speak once, synchronously, inside this click — not inside the
+              // later async AI-reply callback. Browsers tie speechSynthesis
+              // permission to a direct user gesture; calling it only after an
+              // awaited fetch resolves can silently be blocked. This both
+              // confirms the toggle worked and "warms up" the engine so the
+              // reply that follows is allowed to speak too.
+              try {
+                window.speechSynthesis?.cancel();
+                const confirmUtterance = new SpeechSynthesisUtterance("Reading replies aloud.");
+                confirmUtterance.lang = (LANG_CODES as Record<string, string>)[language] || "en-US";
+                window.speechSynthesis?.speak(confirmUtterance);
+              } catch {
+                /* best-effort — the toggle still switches state either way */
+              }
+            }
             toggleTts();
           }}
         >
