@@ -4,6 +4,28 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { translatePage } from "@/lib/i18n";
 
+/* First-visit language nudge: suggest switching only when the browser's own
+   language differs from the (default English) selection and maps to one of
+   the seven we support — never re-prompts once dismissed or switched. */
+const LANG_BANNER_DISMISSED_KEY = "stadiumsense-lang-banner-dismissed";
+const NAV_LANG_BY_BCP47: Record<string, string> = {
+  es: "Spanish", pt: "Portuguese", fr: "French", hi: "Hindi", ja: "Japanese", ar: "Arabic",
+};
+const NATIVE_NAME: Record<string, string> = {
+  Spanish: "Español", Portuguese: "Português", French: "Français", Hindi: "हिंदी", Japanese: "日本語", Arabic: "العربية",
+};
+
+function detectSuggestedLanguage(current: string): string | null {
+  try {
+    if (localStorage.getItem(LANG_BANNER_DISMISSED_KEY)) return null;
+  } catch {
+    return null;
+  }
+  if (current !== "English") return null;
+  const primary = (navigator.language || "").slice(0, 2).toLowerCase();
+  return NAV_LANG_BY_BCP47[primary] ?? null;
+}
+
 const LINKS: { href: string; label: string }[] = [
   { href: "#scores", label: "Matches" },
   { href: "#pulse", label: "Live pulse" },
@@ -24,6 +46,26 @@ export function Nav() {
 
   const [announce, setAnnounce] = useState("");
   const [translateStatus, setTranslateStatus] = useState("");
+  // Lazy initializer, not an effect: this must read the browser/localStorage
+  // exactly once against the language in place at first render, not re-fire
+  // on every later language change.
+  const [suggestedLanguage, setSuggestedLanguage] = useState<string | null>(() => detectSuggestedLanguage(language));
+
+  function dismissLanguageBanner() {
+    try {
+      localStorage.setItem(LANG_BANNER_DISMISSED_KEY, "1");
+    } catch {
+      /* private mode — banner just won't stay dismissed across reloads */
+    }
+    setSuggestedLanguage(null);
+  }
+
+  function acceptSuggestedLanguage() {
+    if (!suggestedLanguage) return;
+    setLanguage(suggestedLanguage);
+    translatePage(suggestedLanguage, setTranslateStatus);
+    dismissLanguageBanner();
+  }
 
   return (
     <header className="sticky top-0 z-[80] border-b border-line bg-pitch/85 backdrop-blur-md">
@@ -98,6 +140,18 @@ export function Nav() {
           </button>
         </span>
       </nav>
+
+      {suggestedLanguage && (
+        <div className="flex flex-wrap items-center justify-center gap-3 border-b border-line bg-surface-2 px-4 py-2 text-[13px]" role="status">
+          <span>Continue in {NATIVE_NAME[suggestedLanguage] ?? suggestedLanguage}?</span>
+          <button className="chip !py-1" type="button" onClick={acceptSuggestedLanguage}>
+            {NATIVE_NAME[suggestedLanguage] ?? suggestedLanguage}
+          </button>
+          <button className="chip !py-1" type="button" onClick={dismissLanguageBanner}>
+            No thanks
+          </button>
+        </div>
+      )}
 
       <span className="sr-only" aria-live="polite">
         {announce}

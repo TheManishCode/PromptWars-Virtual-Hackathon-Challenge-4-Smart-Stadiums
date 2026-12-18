@@ -218,6 +218,57 @@ async function persistVenue(sql: Db, v: EnrichedVenue): Promise<StoredVenue> {
   return stored;
 }
 
+/* ---------------- World Cup venue list (for the map's fallback) ----------------
+   The map needs *a* venue with coordinates even when no fixture is currently
+   "in focus". Rather than a separate scrape (apifyVenues.ts has no lat/lng at
+   all — that was the actual bug), this reads whichever of the 16 known WC26
+   venues are already resolved in the DB, and kicks off enrichment in the
+   background for any that aren't yet — no live fixture required, since a
+   venue's identity/location doesn't depend on a match being scheduled. */
+
+export interface ResolvedWcVenue {
+  id: string;
+  canonicalName: string;
+  latitude: number;
+  longitude: number;
+}
+
+export async function listResolvedWorldCupVenues(): Promise<ResolvedWcVenue[]> {
+  const sql = database();
+  const names = WC_2026_VENUES.map((v) => normalizeVenueName(v.canonicalName));
+  const rows = await sql<ResolvedWcVenue[]>`
+    select id, canonical_name as "canonicalName", latitude, longitude
+    from venues
+    where normalized_name = any(${names}) and latitude is not null and longitude is not null
+  `;
+  return rows;
+}
+
+/** Fire-and-forget enrichment for whichever WC venues aren't stored (or lack
+    coordinates) yet — safe to call on every request: resolveVenue() dedupes
+    via an advisory lock plus the (normalized_name, country) unique index. */
+export function ensureWorldCupVenuesResolving(alreadyResolved: ResolvedWcVenue[]): void {
+  const done = new Set(alreadyResolved.map((v) => normalizeVenueName(v.canonicalName)));
+  const missing = WC_2026_VENUES.filter((v) => !done.has(normalizeVenueName(v.canonicalName)));
+  if (!missing.length) return;
+  void Promise.allSettled(
+    missing.map((v) =>
+      resolveVenue({
+        fixtureId: "wc2026-seed",
+        competitionCode: "WC2026",
+        kickoffAt: new Date().toISOString(),
+        venueName: v.canonicalName,
+        city: v.city,
+        countryCode: v.countryCode,
+        latitude: null,
+        longitude: null,
+      })
+    )
+  ).catch(() => {
+    /* best-effort background seeding — a failed attempt just retries on the next request */
+  });
+}
+
 async function learnAlias(
   sql: Db,
   venueId: string,

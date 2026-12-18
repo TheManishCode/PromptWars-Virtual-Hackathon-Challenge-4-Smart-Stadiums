@@ -420,11 +420,23 @@ function CameraRig({ animate }: { animate: boolean }) {
     };
     measure();
     window.addEventListener("resize", measure);
-    // Section heights settle after fonts/images load; re-measure shortly after.
-    const t = setTimeout(measure, 1500);
+
+    // Several sections load their content asynchronously (fetched card
+    // grids, live scores) well after mount — a section can still be growing
+    // seconds later, which silently miscalibrates every anchor after it. A
+    // fixed-delay re-measure can't know when that settles, so watch actual
+    // layout size instead and re-measure (debounced) whenever it changes.
+    let debounce: ReturnType<typeof setTimeout> | null = null;
+    const resizeObserver = new ResizeObserver(() => {
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(measure, 150);
+    });
+    resizeObserver.observe(document.body);
+
     return () => {
       window.removeEventListener("resize", measure);
-      clearTimeout(t);
+      if (debounce) clearTimeout(debounce);
+      resizeObserver.disconnect();
     };
   }, []);
 

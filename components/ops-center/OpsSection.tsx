@@ -753,6 +753,8 @@ function InviteVolunteerPanel() {
   const [langs, setLangs] = useState("");
   const [status, setStatus] = useState("");
   const [invite, setInvite] = useState<{ token: string; expiresAt: string } | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
@@ -786,7 +788,9 @@ function InviteVolunteerPanel() {
         return;
       }
       setInvite(await res.json());
-      setStatus("Invitation created — share the code below with the volunteer directly.");
+      setRevealed(false);
+      setCopyStatus("");
+      setStatus("Invitation created — share the code with the volunteer directly, not by screenshotting this screen.");
       setEmail("");
       setDisplayName("");
       setVolunteerId("");
@@ -848,8 +852,34 @@ function InviteVolunteerPanel() {
       </form>
       {invite && (
         <div className="mt-4 rounded border border-volt/30 bg-volt/5 p-4">
-          <p className="m-0 break-all font-mono text-[12.5px]">{invite.token}</p>
-          <p className="m-0 mt-1 text-[11px] text-muted">Expires {new Date(invite.expiresAt).toLocaleString()}</p>
+          <p className="m-0 break-all font-mono text-[12.5px]">
+            {revealed ? invite.token : "•".repeat(Math.min(40, invite.token.length))}
+          </p>
+          <p className="m-0 mt-1 text-[11px] text-muted">
+            Expires {new Date(invite.expiresAt).toLocaleString()} — this code grants account access; don&apos;t leave it visible or share a screenshot of it.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className="chip" type="button" onClick={() => setRevealed((v) => !v)}>
+              {revealed ? "Hide" : "Reveal"}
+            </button>
+            <button
+              className="chip"
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(invite.token);
+                  setCopyStatus("Copied.");
+                } catch {
+                  setCopyStatus("Couldn't copy — select and copy the revealed code manually.");
+                }
+              }}
+            >
+              Copy
+            </button>
+            <span className="text-[11px] text-muted" aria-live="polite">
+              {copyStatus}
+            </span>
+          </div>
         </div>
       )}
     </div>

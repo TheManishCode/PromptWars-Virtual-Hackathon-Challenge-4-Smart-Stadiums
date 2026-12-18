@@ -31,6 +31,13 @@ export function requestWheelchairRoute() {
   });
 }
 
+/* Last-resort fallback so the map is never simply blank: only used when
+   neither a focused fixture nor any of the 16 real WC26 venues has resolved
+   in the DB yet (e.g. a fresh deployment before first enrichment completes).
+   Real, public coordinates for MetLife Stadium — not fabricated data, just
+   not the live-resolved answer. */
+const DEMO_VENUE = { id: "demo-metlife", canonicalName: "MetLife Stadium", latitude: 40.8135, longitude: -74.0745 };
+
 export function StadiumMap() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -41,6 +48,7 @@ export function StadiumMap() {
   const [steps, setSteps] = useState<{ instruction: string; distanceM: number; indoor: boolean }[]>([]);
   const [status, setStatus] = useState("Finding the current venue…");
   const [quality, setQuality] = useState("");
+  const [demoFallback, setDemoFallback] = useState(false);
 
   useEffect(() => {
     externalSetMode = setMode;
@@ -57,11 +65,24 @@ export function StadiumMap() {
         const focus = await focusResponse.json();
         let venueId = focus.primary?.venue?.id as string | undefined;
         if (!venueId) {
-          const venuesResponse = await fetch("/api/venues");
+          // No fixture currently in focus — fall back to any of the 16 real
+          // World Cup venues already resolved in the DB (this also kicks off
+          // background enrichment for whichever aren't resolved yet).
+          const venuesResponse = await fetch("/api/navigation/venues");
           const venuesData = await venuesResponse.json();
-          venueId = venuesData.venues?.find((venue: { lat?: number | null; lng?: number | null }) => venue.lat != null && venue.lng != null)?.id;
+          venueId = venuesData.venues?.[0]?.id as string | undefined;
         }
-        if (!venueId) throw new Error("No stored venue with verified coordinates");
+        if (!venueId) {
+          // Last resort: nothing has resolved yet (fresh deployment, DB not
+          // seeded, or both lookups failed) — show a real venue's location
+          // so the map isn't simply blank, and say plainly that it's a demo.
+          if (!cancelled) {
+            setContext({ venue: { id: DEMO_VENUE.id, canonicalName: DEMO_VENUE.canonicalName, latitude: DEMO_VENUE.latitude, longitude: DEMO_VENUE.longitude, boundaryGeojson: null, imageUrl: null }, nodes: [], indoorDataState: "not-published" });
+            setDemoFallback(true);
+            setStatus("Showing a demo venue — live venue data hasn't resolved yet. Routing is unavailable until it does.");
+          }
+          return;
+        }
         const response = await fetch(`/api/navigation/context?venueId=${encodeURIComponent(venueId)}`);
         if (!response.ok) throw new Error("Venue navigation data is unavailable");
         const data = await response.json() as Context;
@@ -94,9 +115,19 @@ export function StadiumMap() {
       map.addSource("active-route", { type: "geojson", data: emptyLine() });
       map.addLayer({ id: "active-route-halo", type: "line", source: "active-route", paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": 0.85 } });
       map.addLayer({ id: "active-route", type: "line", source: "active-route", paint: { "line-color": "#2375e1", "line-width": 5 } });
+      map.resize();
     });
     map.on("click", (event) => { setStart({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }); setStatus("Start point set from the map."); });
-    return () => { map.remove(); mapRef.current = null; };
+    // The map is created as soon as `context` resolves, but the grid cell it
+    // lives in keeps growing afterwards (the 3D scene, fonts and the taller
+    // control column all settle later). MapLibre caches the container size at
+    // init and won't repaint into new space on its own, so without this the
+    // canvas stays stuck at its initial (short) height and most of the panel
+    // renders black. Re-sizing on every container resize keeps it filled.
+    const container = containerRef.current;
+    const resizeObserver = new ResizeObserver(() => map.resize());
+    resizeObserver.observe(container);
+    return () => { resizeObserver.disconnect(); map.remove(); mapRef.current = null; };
   }, [context]);
 
   const useLocation = useCallback(() => {
@@ -124,11 +155,21 @@ export function StadiumMap() {
 
   return (
     <div className="console overflow-hidden" id="route-panel">
-      <div className="grid min-h-[650px] lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="relative min-h-[430px] bg-surface-2"><div ref={containerRef} className="absolute inset-0" aria-label="Interactive stadium and surrounding walking map" />{!context && <div className="absolute inset-0 grid place-items-center p-8 text-center text-muted">{status}</div>}<span className="absolute bottom-3 left-3 z-10 rounded bg-white/95 px-2 py-1 font-mono text-[10px] text-black">500 m venue approach zone</span></div>
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px]">
+        {/* The map div carries its OWN definite height (h-[440px]/lg:h-[620px])
+            rather than inheriting it via `absolute inset-0` from the grid cell.
+            The grid stretch left the cell at 0px height at MapLibre init time,
+            so the canvas got stuck short and the panel rendered black. A
+            self-contained height means MapLibre reads a real size immediately. */}
+        <div className="relative bg-surface-2"><div ref={containerRef} className="h-[440px] w-full lg:h-[620px]" aria-label="Interactive stadium and surrounding walking map" />{!context && <div className="absolute inset-0 grid place-items-center p-8 text-center text-muted">{status}</div>}<span className="absolute bottom-3 left-3 z-10 rounded bg-white/95 px-2 py-1 font-mono text-[10px] text-black">500 m venue approach zone</span></div>
         <aside className="flex flex-col border-t border-line bg-surface p-5 lg:border-l lg:border-t-0">
           <span className="agent-tag self-start">Verified wayfinding</span><h3 className="display mt-3 text-3xl">{context?.venue.canonicalName ?? "Venue map"}</h3>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">Real OSM streets are routed by Valhalla. Indoor lines are shown only when the organizer publishes a surveyed venue graph.</p>
+          {demoFallback && (
+            <div className="mt-3 rounded border border-z-elevated/50 bg-z-elevated/10 p-3 text-[12.5px] leading-relaxed text-z-elevated" role="status">
+              Demo venue — live venue data for this deployment hasn&apos;t resolved yet. Routing is disabled until it does; this map is for orientation only.
+            </div>
+          )}
           <div className="mt-5 grid gap-3">
             <button className="btn btn-ghost" type="button" onClick={useLocation}>Use my location</button>
             <label className="text-[12px] font-semibold" htmlFor="map-start">Or start inside</label>
@@ -137,7 +178,7 @@ export function StadiumMap() {
             <select id="map-destination" className="field" value={destination} onChange={(event) => setDestination(event.target.value)}><option value="">Venue entrance</option>{context?.nodes.map((node) => <option key={node.id} value={node.id}>{node.label}</option>)}</select>
             <label className="text-[12px] font-semibold" htmlFor="map-mode">Route preference</label>
             <select id="map-mode" className="field" value={mode} onChange={(event) => setMode(event.target.value)}><option value="fastest">Fastest walk</option><option value="wheelchair">Step-free / wheelchair</option><option value="least-crowded">Least crowded</option></select>
-            <button className="btn btn-volt" type="button" onClick={findRoute} disabled={!context}>Find route</button>
+            <button className="btn btn-volt" type="button" onClick={findRoute} disabled={!context || demoFallback} title={demoFallback ? "Routing needs a resolved venue" : undefined}>Find route</button>
           </div>
           <p className="mt-4 text-[13px] text-muted" role="status" aria-live="polite">{status}</p>
           {quality && (
