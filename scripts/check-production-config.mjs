@@ -20,7 +20,11 @@ if (databaseUrl) {
     errors.push("DATABASE_URL is not a valid URL");
   }
 }
-if (process.env.DATABASE_SSL === "disable") errors.push("DATABASE_SSL must not be disabled in production");
+// The SSL rule is about a real deployment reaching a real database. A Postgres service inside the CI job is on
+// localhost and has no certificate, so it is the one place where disabling SSL is correct: the check skips the rule for a
+// loopback database and keeps it for everything else.
+const loopbackDatabase = databaseUrl ? ["localhost", "127.0.0.1", "::1"].includes(new URL(databaseUrl).hostname) : false;
+if (process.env.DATABASE_SSL === "disable" && !loopbackDatabase) errors.push("DATABASE_SSL must not be disabled in production");
 
 const publicOrigin = required("PUBLIC_APP_ORIGIN");
 if (publicOrigin) {

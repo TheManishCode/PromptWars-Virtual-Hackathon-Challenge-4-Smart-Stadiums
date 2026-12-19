@@ -42,13 +42,12 @@ jobs:
       TRUSTED_PROXY_HOPS: 0
       TICKET_RETENTION_DAYS: 14
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm audit --audit-level=high
       - run: npm run config:check
         env:
           DATABASE_SSL: require
@@ -58,11 +57,27 @@ jobs:
       - run: npm run db:migrate
       - run: npm run test:integration
 
+  dependency-audit:
+    # Its own job on purpose: the audit was the first step of backend-quality, so an advisory it did not like stopped
+    # typecheck, lint and the whole test suite from ever running - on every pull request, including the ones that only
+    # bump actions. The audit still fails the workflow when a high advisory is present; it no longer hides everything
+    # else behind that failure.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+
   application-build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
