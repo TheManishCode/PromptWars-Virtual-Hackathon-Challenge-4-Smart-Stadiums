@@ -42,12 +42,12 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.185.1",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "16.5.3",
-    "puppeteer-core": "^25.10.0",
+    "puppeteer-core": "^26.3.0",
     "tailwindcss": "^4",
-    "tsx": "^4.23.13",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^7"
   },
   "overrides": {
     "postcss": "^8.5.10"
